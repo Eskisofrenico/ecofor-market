@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { Check, Package, Truck, Clock, ArrowLeft, MapPin, FileText, Phone, Mail, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -32,7 +32,8 @@ interface OrderDetails {
   items: OrderItem[]
 }
 
-export default function OrderConfirmationPage() {
+// Componente interno que usa useSearchParams
+function OrderConfirmationContent() {
   const [order, setOrder] = useState<OrderDetails | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -126,17 +127,13 @@ export default function OrderConfirmationPage() {
     setDownloadState('downloading')
     
     try {
-      // Llamar a la API para generar el PDF
       const response = await fetch(`/api/orders/${order.id}/download-pdf`)
       
       if (!response.ok) {
         throw new Error('Error al generar el PDF')
       }
       
-      // Obtener el blob del PDF
       const blob = await response.blob()
-      
-      // Crear URL de descarga
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -144,7 +141,6 @@ export default function OrderConfirmationPage() {
       document.body.appendChild(a)
       a.click()
       
-      // Cleanup
       window.URL.revokeObjectURL(url)
       document.body.removeChild(a)
       
@@ -473,5 +469,26 @@ export default function OrderConfirmationPage() {
         </Card>
       </div>
     </div>
+  )
+}
+
+// Componente de loading para Suspense
+function OrderConfirmationLoading() {
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 flex items-center justify-center">
+      <div className="text-center">
+        <div className="animate-spin rounded-full h-16 w-16 border-4 border-emerald-200 border-t-emerald-600 mx-auto mb-4"></div>
+        <p className="text-gray-600 font-medium">Cargando confirmación de pedido...</p>
+      </div>
+    </div>
+  )
+}
+
+// Export default con Suspense
+export default function OrderConfirmationPage() {
+  return (
+    <Suspense fallback={<OrderConfirmationLoading />}>
+      <OrderConfirmationContent />
+    </Suspense>
   )
 }
