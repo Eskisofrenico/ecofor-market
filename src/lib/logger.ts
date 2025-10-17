@@ -39,14 +39,14 @@ const prodFormat = winston.format.combine(
 
 // Configuración de transports
 const transports: winston.transport[] = [
-  // Console transport
+  // Console transport - único transport en producción (Vercel no permite escribir archivos)
   new winston.transports.Console({
     format: process.env.NODE_ENV === 'production' ? prodFormat : devFormat,
   }),
 ]
 
-// En producción, también escribir a archivos
-if (process.env.NODE_ENV === 'production') {
+// En desarrollo local, escribir a archivos
+if (process.env.NODE_ENV === 'development') {
   // Log de errores
   transports.push(
     new winston.transports.File({
