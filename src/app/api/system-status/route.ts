@@ -63,37 +63,58 @@ export async function GET(request: NextRequest) {
     }
 
     // Test 4: Service Imports
-    const services = ['CartService', 'UserService', 'ProductService']
     results.services = {}
     
-    for (const service of services) {
-      try {
-        const { [service]: ServiceClass } = await import('@/services')
-        results.services[service] = '✅ Importado correctamente'
-      } catch (serviceError) {
-        results.services[service] = `❌ Error: ${serviceError instanceof Error ? serviceError.message : 'Unknown error'}`
-      }
+    try {
+      const { CartService } = await import('@/services')
+      results.services['CartService'] = '✅ Importado correctamente'
+    } catch (serviceError) {
+      results.services['CartService'] = `❌ Error: ${serviceError instanceof Error ? serviceError.message : 'Unknown error'}`
+    }
+    
+    try {
+      const { UserService } = await import('@/services')
+      results.services['UserService'] = '✅ Importado correctamente'
+    } catch (serviceError) {
+      results.services['UserService'] = `❌ Error: ${serviceError instanceof Error ? serviceError.message : 'Unknown error'}`
+    }
+    
+    try {
+      const { ProductService } = await import('@/services')
+      results.services['ProductService'] = '✅ Importado correctamente'
+    } catch (serviceError) {
+      results.services['ProductService'] = `❌ Error: ${serviceError instanceof Error ? serviceError.message : 'Unknown error'}`
     }
 
     // Test 5: Middleware Imports
-    const middlewares = ['withAuth', 'withAdminAuth', 'withCartRateLimit', 'withCSRFProtection']
     results.middleware = {}
     
-    for (const middleware of middlewares) {
-      try {
-        if (middleware === 'withCSRFProtection') {
-          const { withCSRFProtection } = await import('@/lib')
-          results.middleware[middleware] = '✅ Importado correctamente'
-        } else if (middleware === 'withCartRateLimit') {
-          const { withCartRateLimit } = await import('@/lib/middleware/authWithRateLimit')
-          results.middleware[middleware] = '✅ Importado correctamente'
-        } else {
-          const { [middleware]: MiddlewareClass } = await import('@/lib/middleware/auth')
-          results.middleware[middleware] = '✅ Importado correctamente'
-        }
-      } catch (middlewareError) {
-        results.middleware[middleware] = `❌ Error: ${middlewareError instanceof Error ? middlewareError.message : 'Unknown error'}`
-      }
+    try {
+      const { withAuth } = await import('@/lib/middleware/auth')
+      results.middleware['withAuth'] = '✅ Importado correctamente'
+    } catch (middlewareError) {
+      results.middleware['withAuth'] = `❌ Error: ${middlewareError instanceof Error ? middlewareError.message : 'Unknown error'}`
+    }
+    
+    try {
+      const { withAdminAuth } = await import('@/lib/middleware/auth')
+      results.middleware['withAdminAuth'] = '✅ Importado correctamente'
+    } catch (middlewareError) {
+      results.middleware['withAdminAuth'] = `❌ Error: ${middlewareError instanceof Error ? middlewareError.message : 'Unknown error'}`
+    }
+    
+    try {
+      const { withCartRateLimit } = await import('@/lib/middleware/authWithRateLimit')
+      results.middleware['withCartRateLimit'] = '✅ Importado correctamente'
+    } catch (middlewareError) {
+      results.middleware['withCartRateLimit'] = `❌ Error: ${middlewareError instanceof Error ? middlewareError.message : 'Unknown error'}`
+    }
+    
+    try {
+      const { withCSRFProtection } = await import('@/lib')
+      results.middleware['withCSRFProtection'] = '✅ Importado correctamente'
+    } catch (middlewareError) {
+      results.middleware['withCSRFProtection'] = `❌ Error: ${middlewareError instanceof Error ? middlewareError.message : 'Unknown error'}`
     }
 
     // Test 6: Redis (if configured)
