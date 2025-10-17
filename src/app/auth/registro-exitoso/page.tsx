@@ -7,7 +7,9 @@ import Image from "next/image"
 import Link from "next/link"
 
 
-import { HydrationBoundary } from "@/components/HydrationBoundary"export default function RegistroExitosoPage() {
+import { HydrationBoundary } from "@/components/HydrationBoundary"
+
+export default function RegistroExitosoPage() {
   return (
     <HydrationBoundary>
       <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 relative overflow-hidden">
@@ -174,6 +176,7 @@ import { HydrationBoundary } from "@/components/HydrationBoundary"export default
           </Card>
         </div>
       </div>
-    </div>
+      </div>
+    </HydrationBoundary>
   )
 }

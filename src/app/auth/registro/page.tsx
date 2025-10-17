@@ -7,9 +7,9 @@ import { User, Building2, ShoppingCart, TrendingUp, Shield, CheckCircle, ArrowLe
 import Image from "next/image"
 import Link from "next/link"
 import { useScrollOptimization, useFastScrollDetection } from "@/hooks/useScrollOptimization"
+import { HydrationBoundary } from "@/components/HydrationBoundary"
 
-
-import { HydrationBoundary } from "@/components/HydrationBoundary"export default function RegisterPage() {
+export default function RegisterPage() {
   const [selectedType, setSelectedType] = useState<"NATURAL" | "EMPRESA" | null>(null)
   const [isScrolling, setIsScrolling] = useState(false)
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -51,15 +51,15 @@ import { HydrationBoundary } from "@/components/HydrationBoundary"export default
       <>
         {/* Header fijo que cubre toda la parte superior */}
         <div className="fixed top-0 left-0 right-0 bg-white/95 backdrop-blur-sm shadow-lg border-b border-gray-100 p-4 z-50">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          {/* Botón Volver a Página Principal a la izquierda */}
-          <Link href="/" className="text-gray-600 hover:text-emerald-700 transition-colors">
-            <Button variant="ghost" size="sm" className="flex items-center hover:bg-emerald-50">
-              <Home className="h-4 w-4 mr-2" />
-              Volver a Página Principal
-            </Button>
-          </Link>
-            
+          <div className="max-w-6xl mx-auto flex items-center justify-between">
+            {/* Botón Volver a Página Principal a la izquierda */}
+            <Link href="/" className="text-gray-600 hover:text-emerald-700 transition-colors">
+              <Button variant="ghost" size="sm" className="flex items-center hover:bg-emerald-50">
+                <Home className="h-4 w-4 mr-2" />
+                Volver a Página Principal
+              </Button>
+            </Link>
+              
             {/* Logo de Ecofor a la derecha */}
             <div className="flex items-center">
               <img 
@@ -208,25 +208,26 @@ import { HydrationBoundary } from "@/components/HydrationBoundary"export default
   return (
     <HydrationBoundary>
       <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 relative overflow-hidden scroll-optimized">
-      {/* Background decorative elements - Optimizados */}
-      <div className={`absolute inset-0 opacity-30 transition-opacity duration-300 ${isScrolling ? 'opacity-20' : 'opacity-30'}`}>
-        <div className="absolute top-20 left-20 w-32 h-32 bg-emerald-200 rounded-full shadow-optimized gpu-accelerated"></div>
-        <div className="absolute top-40 right-32 w-24 h-24 bg-teal-200 rounded-full shadow-optimized gpu-accelerated"></div>
-        <div className="absolute bottom-32 left-1/4 w-40 h-40 bg-green-100 rounded-full shadow-optimized gpu-accelerated"></div>
-        <div className="absolute bottom-20 right-20 w-28 h-28 bg-emerald-100 rounded-full shadow-optimized gpu-accelerated"></div>
-      </div>
+        {/* Background decorative elements - Optimizados */}
+        <div className={`absolute inset-0 opacity-30 transition-opacity duration-300 ${isScrolling ? 'opacity-20' : 'opacity-30'}`}>
+          <div className="absolute top-20 left-20 w-32 h-32 bg-emerald-200 rounded-full shadow-optimized gpu-accelerated"></div>
+          <div className="absolute top-40 right-32 w-24 h-24 bg-teal-200 rounded-full shadow-optimized gpu-accelerated"></div>
+          <div className="absolute bottom-32 left-1/4 w-40 h-40 bg-green-100 rounded-full shadow-optimized gpu-accelerated"></div>
+          <div className="absolute bottom-20 right-20 w-28 h-28 bg-emerald-100 rounded-full shadow-optimized gpu-accelerated"></div>
+        </div>
 
-      {/* Grid pattern overlay - Optimizado */}
-      <div className="absolute inset-0 opacity-5">
-        <div className="absolute inset-0 gpu-accelerated" style={{
-          backgroundImage: `url("data:image/svg+xml,%3csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3e%3cg fill='none' fill-rule='evenodd'%3e%3cg fill='%23059669' fill-opacity='0.4'%3e%3ccircle cx='30' cy='30' r='1.5'/%3e%3c/g%3e%3c/g%3e%3c/svg%3e")`,
-        }}></div>
-      </div>
+        {/* Grid pattern overlay - Optimizado */}
+        <div className="absolute inset-0 opacity-5">
+          <div className="absolute inset-0 gpu-accelerated" style={{
+            backgroundImage: `url("data:image/svg+xml,%3csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3e%3cg fill='none' fill-rule='evenodd'%3e%3cg fill='%23059669' fill-opacity='0.4'%3e%3ccircle cx='30' cy='30' r='1.5'/%3e%3c/g%3e%3c/g%3e%3c/svg%3e")`,
+          }}></div>
+        </div>
 
-      <div className="relative z-10 px-4 py-8">
-        {selectedType === "NATURAL" && <OptimizedNaturalForm onBack={handleBack} />}
-        {selectedType === "EMPRESA" && <OptimizedEmpresaForm onBack={handleBack} />}
+        <div className="relative z-10 px-4 py-8">
+          {selectedType === "NATURAL" && <OptimizedNaturalForm onBack={handleBack} />}
+          {selectedType === "EMPRESA" && <OptimizedEmpresaForm onBack={handleBack} />}
+        </div>
       </div>
-    </div>
+    </HydrationBoundary>
   )
 }
