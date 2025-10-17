@@ -1,9 +1,9 @@
 // src/lib/cache.ts
-import { createClient, RedisClientType } from 'redis'
+import { Redis } from '@upstash/redis'
 import logger from './logger'
 
 class CacheService {
-  private client: RedisClientType | null = null
+  private client: Redis | null = null
   private isConnected = false
 
   constructor() {
@@ -12,51 +12,43 @@ class CacheService {
 
   private async initializeClient() {
     try {
-      const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379'
+      // Usar Upstash Redis si está disponible, sino deshabilitar cache
+      const hasUpstashConfig = process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
       
-      this.client = createClient({
-        url: redisUrl,
-        socket: {
-          connectTimeout: 5000
-        }
-      })
-
-      this.client.on('error', (err) => {
-        logger.error('Redis Client Error:', err)
-        this.isConnected = false
-      })
-
-      this.client.on('connect', () => {
-        logger.info('Redis client connected')
+      if (hasUpstashConfig) {
+        this.client = new Redis({
+          url: process.env.UPSTASH_REDIS_REST_URL!,
+          token: process.env.UPSTASH_REDIS_REST_TOKEN!,
+        })
         this.isConnected = true
-      })
-
-      this.client.on('disconnect', () => {
-        logger.warn('Redis client disconnected')
+        logger.info('Cache service initialized with Upstash Redis')
+      } else {
+        logger.warn('Cache service disabled - Upstash Redis not configured')
+        this.client = null
         this.isConnected = false
-      })
+      }
 
-      await this.client.connect()
     } catch (error) {
       logger.error('Failed to initialize Redis client:', error)
       this.client = null
+      this.isConnected = false
     }
   }
 
   private async ensureConnection() {
     if (!this.client || !this.isConnected) {
-      await this.initializeClient()
+      return false
     }
+    return true
   }
 
   // Métodos genéricos de caché
   async get<T>(key: string): Promise<T | null> {
     try {
-      await this.ensureConnection()
-      if (!this.client) return null
+      if (!await this.ensureConnection()) return null
 
-      const value = await this.client.get(key)
-      return value ? JSON.parse(value) : null
+      const value = await this.client!.get(key)
+      return value ? JSON.parse(value as string) : null
     } catch (error) {
       logger.error(`Error getting cache key ${key}:`, error)
       return null
@@ -65,15 +57,14 @@ class CacheService {
 
   async set(key: string, value: unknown, ttlSeconds?: number): Promise<boolean> {
     try {
-      await this.ensureConnection()
-      if (!this.client) return false
+      if (!await this.ensureConnection()) return false
 
       const serialized = JSON.stringify(value)
       
       if (ttlSeconds) {
-        await this.client.setEx(key, ttlSeconds, serialized)
+        await this.client!.setex(key, ttlSeconds, serialized)
       } else {
-        await this.client.set(key, serialized)
+        await this.client!.set(key, serialized)
       }
       
       return true
@@ -85,10 +76,9 @@ class CacheService {
 
   async del(key: string): Promise<boolean> {
     try {
-      await this.ensureConnection()
-      if (!this.client) return false
+      if (!await this.ensureConnection()) return false
 
-      await this.client.del(key)
+      await this.client!.del(key)
       return true
     } catch (error) {
       logger.error(`Error deleting cache key ${key}:`, error)
@@ -98,10 +88,9 @@ class CacheService {
 
   async exists(key: string): Promise<boolean> {
     try {
-      await this.ensureConnection()
-      if (!this.client) return false
+      if (!await this.ensureConnection()) return false
 
-      const result = await this.client.exists(key)
+      const result = await this.client!.exists(key)
       return result === 1
     } catch (error) {
       logger.error(`Error checking cache key ${key}:`, error)
@@ -167,17 +156,19 @@ class CacheService {
   // Métodos para invalidar caché relacionado
   async invalidateProductCache() {
     try {
-      await this.ensureConnection()
-      if (!this.client) return
+      if (!await this.ensureConnection()) return
 
       // Obtener todas las claves de productos
-      const keys = await this.client.keys('product:*')
-      const productListKeys = await this.client.keys('products:*')
+      const keys = await this.client!.keys('product:*')
+      const productListKeys = await this.client!.keys('products:*')
       
       const allKeys = [...keys, ...productListKeys]
       
       if (allKeys.length > 0) {
-        await this.client.del(allKeys)
+        // Upstash Redis requiere eliminar las claves una por una o usar un pipeline
+        for (const key of allKeys) {
+          await this.client!.del(key)
+        }
         logger.info(`Invalidated ${allKeys.length} product cache keys`)
       }
     } catch (error) {
@@ -187,16 +178,18 @@ class CacheService {
 
   async invalidateCategoryCache() {
     try {
-      await this.ensureConnection()
-      if (!this.client) return
+      if (!await this.ensureConnection()) return
 
-      const keys = await this.client.keys('category:*')
-      const categoryListKeys = await this.client.keys('categories:*')
+      const keys = await this.client!.keys('category:*')
+      const categoryListKeys = await this.client!.keys('categories:*')
       
       const allKeys = [...keys, ...categoryListKeys]
       
       if (allKeys.length > 0) {
-        await this.client.del(allKeys)
+        // Upstash Redis requiere eliminar las claves una por una
+        for (const key of allKeys) {
+          await this.client!.del(key)
+        }
         logger.info(`Invalidated ${allKeys.length} category cache keys`)
       }
     } catch (error) {
@@ -207,10 +200,15 @@ class CacheService {
   // Método para limpiar todo el caché
   async clearAll() {
     try {
-      await this.ensureConnection()
-      if (!this.client) return
+      if (!await this.ensureConnection()) return
 
-      await this.client.flushAll()
+      // Para Upstash Redis, necesitamos obtener todas las claves y eliminarlas
+      const keys = await this.client!.keys('*')
+      if (keys.length > 0) {
+        for (const key of keys) {
+          await this.client!.del(key)
+        }
+      }
       logger.info('Cache cleared successfully')
     } catch (error) {
       logger.error('Error clearing cache:', error)
@@ -220,16 +218,14 @@ class CacheService {
   // Método para obtener estadísticas del caché
   async getStats() {
     try {
-      await this.ensureConnection()
-      if (!this.client) return null
+      if (!await this.ensureConnection()) return null
 
-      const info = await this.client.info('memory')
-      const dbSize = await this.client.dbSize()
+      const keys = await this.client!.keys('*')
       
       return {
         connected: this.isConnected,
-        dbSize,
-        memoryInfo: info
+        dbSize: keys.length,
+        memoryInfo: 'Upstash Redis - Memory info not available'
       }
     } catch (error) {
       logger.error('Error getting cache stats:', error)
@@ -238,10 +234,9 @@ class CacheService {
   }
 
   async disconnect() {
-    if (this.client) {
-      await this.client.quit()
-      this.isConnected = false
-    }
+    // Upstash Redis no requiere desconexión explícita
+    this.client = null
+    this.isConnected = false
   }
 }
 
