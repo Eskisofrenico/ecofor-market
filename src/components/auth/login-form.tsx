@@ -1,16 +1,27 @@
 "use client"
 
+
+
+
+
+
+
 import { useState } from "react"
 import { signIn } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { loginSchema, type LoginData } from "@/lib/validations"
+import { Button, Input, Label, Card, CardContent, CardDescription, CardHeader, CardTitle, Alert, AlertDescription } from "@/components/ui"
+import { loginSchema, type LoginData } from "@/lib"
+import Link from "next/link"
+
+
+
+
+
+
+
+
 
 export function LoginForm() {
   const [isLoading, setIsLoading] = useState(false)
@@ -31,21 +42,34 @@ export function LoginForm() {
     setError("")
 
     try {
+      // Intentando login
+      
+      // Probar con redirect: false primero para debuggear
       const result = await signIn("credentials", {
         email: data.email,
         password: data.password,
-        redirect: false
+        redirect: false,
+        callbackUrl: "/dashboard"
       })
+
+      // Resultado de signIn recibido
 
       if (result?.error) {
         setError("Credenciales inválidas")
+        setIsLoading(false)
+      } else if (result?.ok) {
+        // Login exitoso - redirigir manualmente con delay
+        // Login successful, redirecting to dashboard
+        setTimeout(() => {
+          window.location.href = "/dashboard"
+        }, 500)
       } else {
-        router.push("/dashboard")
-        router.refresh()
+        setError("Error desconocido en el login")
+        setIsLoading(false)
       }
     } catch (error) {
+      console.error('Login error:', error)
       setError("Error al iniciar sesión")
-    } finally {
       setIsLoading(false)
     }
   }
@@ -158,12 +182,12 @@ export function LoginForm() {
                 Recordar sesión
               </label>
             </div>
-            <a 
-              href="#"
+            <Link 
+              href="/auth/olvidaste-contrasena"
               className="text-sm text-emerald-600 hover:text-emerald-700 font-medium"
             >
               ¿Olvidaste tu contraseña?
-            </a>
+            </Link>
           </div>
 
           <Button 

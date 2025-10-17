@@ -1,14 +1,22 @@
 "use client"
 
+
+
+
+
+
+
+
+
+import { Card, CardContent, CardHeader, CardTitle, Button, Badge, Input } from "@/components/ui"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
 import { User, Building, ArrowLeft, Search, Edit, Shield, CheckCircle, Clock, Users, TrendingUp, Filter } from "lucide-react"
 import Image from "next/image"
+
+
+import { HydrationBoundary } from "@/components/HydrationBoundary"
 
 interface AllUser {
   id: string
@@ -108,12 +116,14 @@ export default function AdminTodosUsuariosPage() {
 
   if (status === "loading" || loading) {
     return (
+    <HydrationBoundary>
       <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-16 w-16 border-4 border-emerald-200 border-t-emerald-600 mx-auto mb-4"></div>
           <p className="text-gray-600 font-medium">Cargando gestión de usuarios...</p>
         </div>
       </div>
+    </HydrationBoundary>
     )
   }
 

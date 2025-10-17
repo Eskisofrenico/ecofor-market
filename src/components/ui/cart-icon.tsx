@@ -1,9 +1,17 @@
 "use client"
-
 import { ShoppingCart, Loader2 } from "lucide-react"
 import { Button } from "./button"
 import { Badge } from "./badge"
 import { useCart } from "@/contexts/CartContext"
+
+
+
+
+
+
+
+
+
 
 export function CartIcon() {
   const { getTotalItems, openCart, canUseCart, loading } = useCart()

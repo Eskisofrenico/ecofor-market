@@ -1,10 +1,21 @@
-// src/app/api/orders/[id]/route.ts
+import { authOptions, withCSRFProtection, prisma } from "@/lib"
 import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
-import { prisma } from "@/lib/db"
 import { z } from "zod"
 import { OrderStatus } from "@prisma/client"
+
+
+
+
+
+// src/app/api/orders/[id]/route.ts
+
+
+
+
+
+
+
 
 // Interfaces para tipos
 interface OrderWhereCondition {
@@ -40,9 +51,9 @@ const updateOrderStatusSchema = z.object({
 })
 
 interface RouteParams {
-  params: {
+  params: Promise<{
     id: string
-  }
+  }>
 }
 
 // GET - Obtener detalles de un pedido específico
@@ -162,7 +173,7 @@ export async function GET(
 }
 
 // PATCH - Actualizar estado del pedido (solo admins/vendedores)
-export async function PATCH(
+async function patchOrderHandler(
   request: NextRequest,
   { params }: RouteParams
 ) {
@@ -335,7 +346,7 @@ export async function PATCH(
 }
 
 // DELETE - Cancelar pedido (solo el usuario propietario o admins)
-export async function DELETE(
+async function deleteOrderHandler(
   request: NextRequest,
   { params }: RouteParams
 ) {
@@ -454,3 +465,25 @@ export async function DELETE(
     )
   }
 }
+
+// Wrappers con protección CSRF
+function createPatchWrapper() {
+  return async (request: NextRequest, { params }: RouteParams) => {
+    return withCSRFProtection(
+      async (req) => patchOrderHandler(req, { params }),
+      { requireAuth: true }
+    )(request)
+  }
+}
+
+function createDeleteWrapper() {
+  return async (request: NextRequest, { params }: RouteParams) => {
+    return withCSRFProtection(
+      async (req) => deleteOrderHandler(req, { params }),
+      { requireAuth: true }
+    )(request)
+  }
+}
+
+export const PATCH = createPatchWrapper()
+export const DELETE = createDeleteWrapper()

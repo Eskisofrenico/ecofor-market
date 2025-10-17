@@ -1,5 +1,7 @@
+import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer'
+
 // src/components/pdf/OrderComprobante.tsx
-import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
+;
 
 interface OrderItem {
   id: string;
@@ -316,7 +318,9 @@ export const OrderComprobante = ({ orderData }: OrderComprobanteProps) => {
           </View>
           
           <View style={styles.docInfo}>
-            <Text style={styles.docTitle}>COMPROBANTE</Text>
+            <Text style={styles.docTitle}>
+              {orderData.type === 'COMPRA' ? 'COMPROBANTE' : 'COTIZACIÓN'}
+            </Text>
             <Text style={styles.docNumber}>#{orderData.orderNumber}</Text>
           </View>
         </View>
@@ -335,15 +339,32 @@ export const OrderComprobante = ({ orderData }: OrderComprobanteProps) => {
           </View>
           
           <View style={styles.orderColumn}>
-            <Text style={styles.infoLabel}>MÉTODO DE ENVÍO</Text>
-            <Text style={styles.infoValue}>
-              {getShippingText(orderData.shippingMethod)}
-            </Text>
-            
-            <Text style={styles.infoLabel}>ESTADO ACTUAL</Text>
-            <View style={styles.statusBadge}>
-              <Text>{getStatusText(orderData.status)}</Text>
-            </View>
+            {orderData.type === 'COMPRA' && (
+              <>
+                <Text style={styles.infoLabel}>MÉTODO DE ENVÍO</Text>
+                <Text style={styles.infoValue}>
+                  {getShippingText(orderData.shippingMethod)}
+                </Text>
+                
+                <Text style={styles.infoLabel}>ESTADO ACTUAL</Text>
+                <View style={styles.statusBadge}>
+                  <Text>{getStatusText(orderData.status)}</Text>
+                </View>
+              </>
+            )}
+            {orderData.type === 'COTIZACION' && (
+              <>
+                <Text style={styles.infoLabel}>FECHA DESEADA DE ENTREGA</Text>
+                <Text style={styles.infoValue}>
+                  {orderData.estimatedDate ? formatDate(orderData.estimatedDate) : 'No especificada'}
+                </Text>
+                
+                <Text style={styles.infoLabel}>TIPO DE CLIENTE</Text>
+                <Text style={styles.infoValue}>
+                  {orderData.user?.company ? 'Empresa' : 'Persona Natural'}
+                </Text>
+              </>
+            )}
           </View>
         </View>
 
@@ -403,32 +424,42 @@ export const OrderComprobante = ({ orderData }: OrderComprobanteProps) => {
         <View style={styles.totalsSection}>
           <View style={styles.totalsBox}>
             <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Subtotal productos:</Text>
+              <Text style={styles.totalLabel}>
+                {orderData.type === 'COMPRA' ? 'Subtotal productos:' : 'Valor estimado:'}
+              </Text>
               <Text style={styles.totalValue}>{formatCurrency(totals.subtotal)}</Text>
             </View>
             
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Envío:</Text>
-              <Text style={styles.totalValue}>
-                {totals.shipping === 0 ? 'Gratis' : formatCurrency(totals.shipping)}
-              </Text>
-            </View>
+            {orderData.type === 'COMPRA' && (
+              <View style={styles.totalRow}>
+                <Text style={styles.totalLabel}>Envío:</Text>
+                <Text style={styles.totalValue}>
+                  {totals.shipping === 0 ? 'Gratis' : formatCurrency(totals.shipping)}
+                </Text>
+              </View>
+            )}
             
             <View style={styles.finalTotalRow}>
-              <Text style={styles.finalTotalLabel}>TOTAL FINAL:</Text>
-              <Text style={styles.finalTotalValue}>{formatCurrency(totals.total)}</Text>
+              <Text style={styles.finalTotalLabel}>
+                {orderData.type === 'COMPRA' ? 'TOTAL FINAL:' : 'VALOR ESTIMADO TOTAL:'}
+              </Text>
+              <Text style={styles.finalTotalValue}>
+                {orderData.type === 'COMPRA' ? formatCurrency(totals.total) : formatCurrency(totals.subtotal)}
+              </Text>
             </View>
           </View>
         </View>
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>
-            Este documento es un comprobante válido de su pedido en ECOFOR Market
+            {orderData.type === 'COMPRA' 
+              ? 'Este documento es un comprobante válido de su pedido en ECOFOR Market'
+              : 'Esta cotización es válida por 30 días desde su emisión'}
           </Text>
           <Text style={styles.footerText}>
             {orderData.type === 'COMPRA' 
               ? 'El pago se realizará contra entrega según condiciones comerciales.'
-              : 'Esta cotización es válida por 30 días.'}
+              : 'Los precios finales se confirmarán en la cotización formal.'}
           </Text>
           <Text style={styles.contactInfo}>
             ECOFOR Market - contacto@ecofor.cl - +56 9 1234 5678

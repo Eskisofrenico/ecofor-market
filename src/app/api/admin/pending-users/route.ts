@@ -1,19 +1,9 @@
+import { prisma } from "@/lib"
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
-import { prisma } from "@/lib/db"
+import { withAdminAuth, AuthSession } from "@/lib/middleware/auth"
 
-export async function GET(request: NextRequest) {
+async function getPendingUsersHandler(request: NextRequest, session: AuthSession) {
   try {
-    const session = await getServerSession(authOptions)
-
-    if (!session || session.user.role !== "ADMIN") {
-      return NextResponse.json(
-        { error: "No autorizado" },
-        { status: 401 }
-      )
-    }
-
     const pendingUsers = await prisma.user.findMany({
       where: {
         validated: false
@@ -47,4 +37,10 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     )
   }
+}
+
+// Wrapper para mantener la firma correcta de Next.js 15
+export async function GET(request: NextRequest, context: { params: Promise<{}> }) {
+  const withMiddleware = withAdminAuth(getPendingUsersHandler)
+  return await withMiddleware(request)
 }

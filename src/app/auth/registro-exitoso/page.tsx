@@ -1,12 +1,16 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
+
+
+
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button } from "@/components/ui"
 import { CheckCircle, Clock, Mail, ArrowRight, Home } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 
-export default function RegistroExitosoPage() {
+
+import { HydrationBoundary } from "@/components/HydrationBoundary"export default function RegistroExitosoPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 relative overflow-hidden">
+    <HydrationBoundary>
+      <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 relative overflow-hidden">
       {/* Background decorative elements - Matching other pages */}
       <div className="absolute inset-0 opacity-30">
         <div className="absolute top-20 left-20 w-32 h-32 bg-emerald-200 rounded-full blur-xl"></div>

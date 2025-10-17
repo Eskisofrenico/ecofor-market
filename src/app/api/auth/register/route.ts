@@ -1,9 +1,26 @@
+
+
+
+import { prisma, registerNaturalSchema, registerEmpresaSchema, withAuthRateLimit, withCSRFProtection } from "@/lib"
 import { NextRequest, NextResponse } from "next/server"
 import bcrypt from "bcryptjs"
-import { prisma } from "@/lib/db"
-import { registerNaturalSchema, registerEmpresaSchema } from "@/lib/validations"
 
-export async function POST(request: NextRequest) {
+
+
+
+
+async function registerHandler(request: NextRequest) {
+  // Aplicar rate limiting para registro
+  const rateLimitResponse = await withAuthRateLimit(request, "register")
+  if (rateLimitResponse) {
+    return rateLimitResponse
+  }
+
+  return await handleRegister(request)
+}
+
+async function handleRegister(request: NextRequest) {
+
   try {
     const body = await request.json()
     const { type, ...userData } = body
@@ -66,4 +83,10 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
+}
+
+// Wrapper para mantener la firma correcta de Next.js 15
+export async function POST(request: NextRequest, context: { params: Promise<{}> }) {
+  const withCSRF = withCSRFProtection(registerHandler, { requireAuth: false })
+  return await withCSRF(request)
 }

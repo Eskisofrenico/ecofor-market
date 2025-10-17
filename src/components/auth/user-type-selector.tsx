@@ -1,8 +1,12 @@
 "use client"
-
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button } from "@/components/ui"
 import { User, Building } from "lucide-react"
+
+
+
+
+
+
 
 interface UserTypeSelectorProps {
   onSelect: (type: "NATURAL" | "EMPRESA") => void

@@ -21,7 +21,7 @@ export interface DashboardCard {
   id: string
   title: string
   description: string
-  icon: any
+  icon: React.ComponentType<{ className?: string }>
   iconColor: string
   iconBgColor: string
   buttonText: string
@@ -30,7 +30,7 @@ export interface DashboardCard {
   route: string
   badge?: {
     text: string
-    icon?: any
+    icon?: React.ComponentType<{ className?: string }>
     color: string
   }
   borderAccent?: boolean

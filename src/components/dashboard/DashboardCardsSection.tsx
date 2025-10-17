@@ -1,19 +1,25 @@
+"use client"
 // ============================================
 // COMPONENTE: DashboardCardsSection
 // Sección que renderiza las tarjetas del dashboard según rol
 // ============================================
 
-"use client"
 
+
+
+
+
+
+
+import { Badge } from "@/components/ui"
 import { useEffect, useState } from "react"
-import { Badge } from "@/components/ui/badge"
 import { DashboardCard } from "./DashboardCard"
 import type { DashboardCard as DashboardCardType } from "@/lib/config/dashboardCards"
 
 interface DashboardCardsSectionProps {
   title: string
   badgeText?: string
-  badgeIcon?: any
+  badgeIcon?: React.ComponentType<{ className?: string }>
   badgeColor?: string
   cards: DashboardCardType[]
   isValidated: boolean
@@ -40,22 +46,64 @@ export function DashboardCardsSection({
   
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [updatedCards, setUpdatedCards] = useState<DashboardCardType[]>(cards)
+  const [isLoading, setIsLoading] = useState(true)
 
-  // Cargar estadísticas dinámicas
+  // Cargar estadísticas dinámicas con optimizaciones
   useEffect(() => {
     const fetchStats = async () => {
       if (!loadDynamicStats || !isValidated) {
+        setIsLoading(false)
         return
       }
 
       try {
-        const response = await fetch('/api/dashboard/stats')
+        // Verificar caché local primero
+        const cachedStats = sessionStorage.getItem('dashboard-stats')
+        const cacheTimestamp = sessionStorage.getItem('dashboard-stats-timestamp')
+        const now = Date.now()
+        const CACHE_DURATION = 5 * 60 * 1000 // 5 minutos
+
+        if (cachedStats && cacheTimestamp && (now - parseInt(cacheTimestamp)) < CACHE_DURATION) {
+          const data = JSON.parse(cachedStats)
+          setStats(data)
+          setIsLoading(false)
+          return
+        }
+
+        // Fetch con timeout para evitar bloqueos
+        const controller = new AbortController()
+        const timeoutId = setTimeout(() => controller.abort(), 10000) // 10 segundos timeout
+
+        const response = await fetch('/api/dashboard/stats', {
+          signal: controller.signal,
+          headers: {
+            'Cache-Control': 'no-cache',
+          }
+        })
+        
+        clearTimeout(timeoutId)
+
         if (response.ok) {
           const data = await response.json()
           setStats(data)
+          
+          // Guardar en caché
+          sessionStorage.setItem('dashboard-stats', JSON.stringify(data))
+          sessionStorage.setItem('dashboard-stats-timestamp', now.toString())
+        } else {
+          console.error('Dashboard stats API error:', {
+            status: response.status,
+            statusText: response.statusText
+          })
         }
       } catch (error) {
-        console.error('Error loading dashboard stats:', error)
+        if (error instanceof Error && error.name === 'AbortError') {
+          console.warn('Dashboard stats request timed out')
+        } else {
+          console.error('Error loading dashboard stats:', error)
+        }
+      } finally {
+        setIsLoading(false)
       }
     }
 
@@ -64,41 +112,81 @@ export function DashboardCardsSection({
 
   // Actualizar valores de las tarjetas cuando cambien las stats
   useEffect(() => {
-    if (!stats) {
+    if (!loadDynamicStats) {
       setUpdatedCards(cards)
+      setIsLoading(false)
       return
     }
 
     const newCards = cards.map(card => {
-      // Actualizar "Pedidos activos" para usuarios NATURAL
-      if (card.id === 'pedidos' && card.metadata?.label === 'Pedidos activos:') {
-        return {
-          ...card,
-          metadata: {
-            ...card.metadata,
-            value: stats.activeOrders
+      // Mostrar indicador de carga para tarjetas dinámicas
+      if (isLoading && loadDynamicStats) {
+        // Actualizar "Pedidos activos" para usuarios NATURAL
+        if (card.id === 'pedidos' && card.metadata?.label === 'Pedidos activos:') {
+          return {
+            ...card,
+            metadata: {
+              ...card.metadata,
+              value: '...'
+            }
+          }
+        }
+
+        // Actualizar "Pedidos activos" para usuarios EMPRESA (tarjeta ordenes)
+        if (card.id === 'ordenes' && card.metadata?.label === 'Pedidos activos:') {
+          return {
+            ...card,
+            metadata: {
+              ...card.metadata,
+              value: '...'
+            }
+          }
+        }
+
+        // Actualizar "Cotizaciones pendientes" para EMPRESA
+        if (card.id === 'cotizaciones' && card.metadata?.label === 'Cotizaciones pendientes:') {
+          return {
+            ...card,
+            metadata: {
+              ...card.metadata,
+              value: '...'
+            }
           }
         }
       }
 
-      // Actualizar "Pedidos activos" para usuarios EMPRESA (tarjeta ordenes)
-      if (card.id === 'ordenes' && card.metadata?.label === 'Pedidos activos:') {
-        return {
-          ...card,
-          metadata: {
-            ...card.metadata,
-            value: stats.activeOrders
+      // Actualizar con datos reales cuando estén disponibles
+      if (stats) {
+        // Actualizar "Pedidos activos" para usuarios NATURAL
+        if (card.id === 'pedidos' && card.metadata?.label === 'Pedidos activos:') {
+          return {
+            ...card,
+            metadata: {
+              ...card.metadata,
+              value: stats.activeOrders
+            }
           }
         }
-      }
 
-      // Actualizar "Cotizaciones pendientes" para EMPRESA
-      if (card.id === 'cotizaciones' && card.metadata?.label === 'Cotizaciones pendientes:') {
-        return {
-          ...card,
-          metadata: {
-            ...card.metadata,
-            value: stats.pendingQuotes
+        // Actualizar "Pedidos activos" para usuarios EMPRESA (tarjeta ordenes)
+        if (card.id === 'ordenes' && card.metadata?.label === 'Pedidos activos:') {
+          return {
+            ...card,
+            metadata: {
+              ...card.metadata,
+              value: stats.activeOrders
+            }
+          }
+        }
+
+        // Actualizar "Cotizaciones pendientes" para EMPRESA
+        if (card.id === 'cotizaciones' && card.metadata?.label === 'Cotizaciones pendientes:') {
+          return {
+            ...card,
+            metadata: {
+              ...card.metadata,
+              value: stats.pendingQuotes
+            }
           }
         }
       }
@@ -107,7 +195,7 @@ export function DashboardCardsSection({
     })
 
     setUpdatedCards(newCards)
-  }, [stats, cards])
+  }, [stats, cards, isLoading, loadDynamicStats])
   
   const getGridClass = () => {
     switch (gridCols) {

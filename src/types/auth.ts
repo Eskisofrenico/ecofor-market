@@ -24,3 +24,9 @@ declare module "next-auth/jwt" {
     validated: boolean
   }
 }
+
+// UserSession interface for services
+export interface UserSession {
+  id: string
+  type: "NATURAL" | "EMPRESA"
+}

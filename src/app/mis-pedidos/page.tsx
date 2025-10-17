@@ -1,13 +1,11 @@
-// src/app/mis-pedidos/page.tsx
 "use client"
-
+import { Button, Card, CardContent, Input, Badge } from "@/components/ui"
 import { useState, useEffect } from "react"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
+
+import { HydrationBoundary } from "@/components/HydrationBoundary"
+
 import { 
   ShoppingBag, 
   Search, 
@@ -20,12 +18,17 @@ import {
   FileText,
   ArrowLeft,
   Loader2,
-  X,
   Download,
   MapPin,
   Phone,
-  Mail
+  Mail,
+  ChevronLeft,
+  ChevronRight,
+  X
 } from "lucide-react"
+import Image from "next/image"
+import Link from "next/link"
+
 
 interface OrderItem {
   id: string
@@ -172,16 +175,34 @@ export default function MisPedidosPage() {
   const [selectedStatus, setSelectedStatus] = useState<string>("")
   const [selectedType, setSelectedType] = useState<string>("")
   const [page, setPage] = useState(1)
-  const [hasMore, setHasMore] = useState(true)
-  const [stats, setStats] = useState({ active: 0, total: 0 })
+  const [totalPages, setTotalPages] = useState(1)
+  const [stats, setStats] = useState({ active: 0, total: 0, pendingQuotes: 0 })
+  const [downloadingPDF, setDownloadingPDF] = useState<string | null>(null)
 
   useEffect(() => {
     if (!session?.user?.validated) {
       router.push("/auth/login")
       return
     }
+    loadStats()
     loadOrders()
-  }, [session, selectedStatus, selectedType, page])
+  }, [session?.user?.validated, selectedStatus, selectedType, page])
+
+  const loadStats = async () => {
+    try {
+      const response = await fetch('/api/dashboard/stats')
+      if (response.ok) {
+        const data = await response.json()
+        setStats({
+          active: data.activeOrders || 0,
+          total: data.totalOrders || 0,
+          pendingQuotes: data.pendingQuotes || 0
+        })
+      }
+    } catch (err) {
+      // Error cargando estadísticas
+    }
+  }
 
   const loadOrders = async () => {
     try {
@@ -199,22 +220,15 @@ export default function MisPedidosPage() {
       const response = await fetch(`/api/orders?${params}`)
       const data = await response.json()
 
+      // Respuesta de API recibida
+
       if (!response.ok) {
         throw new Error(data.error || "Error al cargar pedidos")
       }
 
-      if (page === 1) {
-        setOrders(data.orders)
-        // Calcular estadísticas
-        const activeCount = data.orders.filter((o: Order) => 
-          !['ENTREGADO', 'CANCELADO', 'RECHAZADO'].includes(o.status)
-        ).length
-        setStats({ active: activeCount, total: data.pagination.totalCount })
-      } else {
-        setOrders(prev => [...prev, ...data.orders])
-      }
-
-      setHasMore(data.pagination.hasMore)
+      // Siempre reemplazar los pedidos (no acumular)
+      setOrders(data.data || [])
+      setTotalPages(data.pagination?.totalPages || 1)
 
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al cargar pedidos")
@@ -245,13 +259,27 @@ export default function MisPedidosPage() {
     })
   }
 
-  const filteredOrders = orders.filter(order =>
-    order.orderNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    order.items.some(item => 
-      item.productName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.productSku.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredOrders = (orders || []).filter(order => {
+    // Filtro por texto de búsqueda
+    const matchesSearch = !searchTerm || (
+      order.orderNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      order.items.some(item => 
+        item.productName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        item.productSku.toLowerCase().includes(searchTerm.toLowerCase())
+      )
     )
-  )
+    
+    // Filtro por estado
+    const matchesStatus = !selectedStatus || order.status === selectedStatus
+    
+    // Filtro por tipo
+    const matchesType = !selectedType || order.type === selectedType
+    
+    return matchesSearch && matchesStatus && matchesType
+  })
+
+  // Debug temporal
+  // Debug info: orders count, filtered count, search params
 
   const getStatusConfig = (status: string) => {
     return ORDER_STATUS_CONFIG[status as keyof typeof ORDER_STATUS_CONFIG] || {
@@ -264,8 +292,53 @@ export default function MisPedidosPage() {
     }
   }
 
-  const handleDownloadPDF = (orderId: string) => {
-    window.open(`/api/orders/${orderId}/download-pdf`, '_blank')
+  const handleDownloadPDF = async (orderId: string) => {
+    try {
+      // Mostrar estado de carga inmediatamente
+      setDownloadingPDF(orderId)
+      
+      // Crear URL con timestamp para evitar caché del navegador
+      const url = `/api/orders/${orderId}/download-pdf?t=${Date.now()}`
+      
+      // Crear elemento temporal para descarga
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `comprobante-${orderId}.pdf`
+      link.style.display = 'none'
+      
+      // Agregar al DOM, hacer click y remover
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      
+      // Simular un pequeño delay para mejor UX (el PDF se descarga en background)
+      setTimeout(() => {
+        setDownloadingPDF(null)
+      }, 1000)
+      
+    } catch (error) {
+      console.error('Error descargando PDF:', error)
+      setDownloadingPDF(null)
+      // Mostrar mensaje de error al usuario
+      alert('Error al descargar el PDF. Por favor, inténtalo de nuevo.')
+    }
+  }
+
+  const handlePageChange = (newPage: number) => {
+    setPage(newPage)
+    // El useEffect se encargará de cargar los pedidos de la nueva página
+  }
+
+  const handlePreviousPage = () => {
+    if (page > 1) {
+      handlePageChange(page - 1)
+    }
+  }
+
+  const handleNextPage = () => {
+    if (page < totalPages) {
+      handlePageChange(page + 1)
+    }
   }
 
   if (!session?.user?.validated) {
@@ -273,84 +346,101 @@ export default function MisPedidosPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50">
-      <div className="container mx-auto px-4 py-8">
-        <div className="max-w-7xl mx-auto">
-          
-          {/* Header con identidad ECOFOR */}
-          <div className="mb-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center space-x-3">
-                <Button
-                  variant="ghost"
-                  onClick={() => router.back()}
-                  className="p-2 hover:bg-emerald-100"
-                >
-                  <ArrowLeft className="h-4 w-4 text-emerald-700" />
-                </Button>
-                <div>
-                  <h1 className="text-2xl font-bold bg-gradient-to-r from-emerald-700 to-teal-600 bg-clip-text text-transparent">
-                    Mis Pedidos
-                  </h1>
-                  <p className="text-sm text-gray-600 mt-0.5">
-                    Historial y seguimiento de tus compras en ECOFOR Market
-                  </p>
-                </div>
-              </div>
+    <HydrationBoundary>
+      <div className="min-h-screen bg-gray-50">
+      {/* Header Simplificado */}
+      <header className="bg-white shadow-sm border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-20">
+            {/* Botón Volver al Dashboard - Izquierda */}
+            <div className="flex items-center">
               <Button
-                onClick={() => router.push("/catalogo")}
-                className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-lg"
+                onClick={() => router.push("/dashboard")}
+                variant="outline"
+                className="border-emerald-200 hover:bg-emerald-50 hover:border-emerald-300 text-emerald-700 font-medium px-4 py-2"
               >
-                <ShoppingBag className="h-4 w-4 mr-2" />
-                Explorar Productos
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Volver al Dashboard
               </Button>
             </div>
 
-            {/* Resumen de estadísticas */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <Card className="bg-gradient-to-br from-emerald-500 to-teal-600 border-0">
-                <CardContent className="p-4 text-white">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-emerald-100 text-xs font-medium">Pedidos Activos</p>
-                      <p className="text-2xl font-bold mt-1">{stats.active}</p>
-                    </div>
-                    <Package className="h-8 w-8 text-emerald-100" />
-                  </div>
-                </CardContent>
-              </Card>
-              
-              <Card className="bg-white border-2 border-emerald-200">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-gray-600 text-xs font-medium">Total de Pedidos</p>
-                      <p className="text-2xl font-bold text-gray-900 mt-1">{stats.total}</p>
-                    </div>
-                    <ShoppingBag className="h-8 w-8 text-emerald-600" />
-                  </div>
-                </CardContent>
-              </Card>
-              
-              <Card className="bg-white border-2 border-teal-200">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-gray-600 text-xs font-medium">Últimos 30 días</p>
-                      <p className="text-2xl font-bold text-gray-900 mt-1">
-                        {filteredOrders.filter(o => {
-                          const date = new Date(o.createdAt)
-                          const thirtyDaysAgo = new Date()
-                          thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
-                          return date >= thirtyDaysAgo
-                        }).length}
-                      </p>
-                    </div>
-                    <Calendar className="h-8 w-8 text-teal-600" />
-                  </div>
-                </CardContent>
-              </Card>
+            {/* Texto descriptivo - Centro */}
+            <div className="flex items-center text-center">
+              <div>
+                <h1 className="text-2xl font-bold text-gray-900">
+                  Mis Pedidos
+                </h1>
+                <p className="text-sm text-gray-600 mt-1">
+                  Historial y seguimiento de tus compras en ECOFOR Market
+                </p>
+              </div>
             </div>
+
+            {/* Logo ECOFOR - Derecha */}
+            <div className="flex items-center">
+              <Image
+                src="/images/logo-ecofor.png"
+                alt="ECOFOR Market"
+                width={140}
+                height={65}
+                priority
+                className="opacity-90"
+                placeholder="empty"
+              />
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Contenido Principal */}
+      <div className="container mx-auto px-4 py-8">
+        <div className="max-w-7xl mx-auto">
+          {/* Resumen de estadísticas mejorado */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            {/* Pedidos Activos - Destacado */}
+            <Card className="relative overflow-hidden bg-gradient-to-br from-emerald-500 to-emerald-600 border-0 shadow-md hover:shadow-lg transition-all duration-200">
+              <CardContent className="p-5 text-white">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-emerald-100 text-xs font-medium mb-1">Pedidos Activos</p>
+                    <p className="text-2xl font-bold">{stats.active}</p>
+                  </div>
+                  <div className="bg-white/20 rounded-lg p-2">
+                    <Package className="h-6 w-6 text-white" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            
+            {/* Total de Pedidos */}
+            <Card className="relative overflow-hidden bg-white border border-gray-200 shadow-md hover:shadow-lg transition-all duration-200 hover:border-emerald-300">
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-gray-600 text-xs font-medium mb-1">Total de Pedidos</p>
+                    <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+                  </div>
+                  <div className="bg-emerald-100 rounded-lg p-2">
+                    <ShoppingBag className="h-6 w-6 text-emerald-600" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            
+            {/* Últimos 30 días */}
+            <Card className="relative overflow-hidden bg-white border border-gray-200 shadow-md hover:shadow-lg transition-all duration-200 hover:border-blue-300">
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-gray-600 text-xs font-medium mb-1">Últimos 30 días</p>
+                    <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+                  </div>
+                  <div className="bg-blue-100 rounded-lg p-2">
+                    <Calendar className="h-6 w-6 text-blue-600" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </div>
 
           {/* Filtros mejorados */}
@@ -458,7 +548,7 @@ export default function MisPedidosPage() {
                 </CardContent>
               </Card>
             ) : (
-              filteredOrders.map((order) => {
+              (filteredOrders || []).map((order) => {
                 const statusConfig = getStatusConfig(order.status)
                 const StatusIcon = statusConfig.icon
 
@@ -495,77 +585,30 @@ export default function MisPedidosPage() {
                           </div>
                           
                           <div className="flex flex-col items-end space-y-1.5">
-                            <div className="text-right">
-                              <p className="text-xs text-gray-500">Total del pedido</p>
-                              <p className="text-xl font-bold bg-gradient-to-r from-emerald-700 to-teal-600 bg-clip-text text-transparent">
-                                {formatPrice(order.total)}
-                              </p>
-                              {order.discountAmount > 0 && (
-                                <p className="text-xs text-emerald-600 font-medium">
-                                  Ahorro: {formatPrice(order.discountAmount)}
-                                </p>
-                              )}
-                            </div>
                             <Button
                               onClick={() => handleDownloadPDF(order.id)}
                               variant="outline"
                               size="sm"
-                              className="border-emerald-200 hover:bg-emerald-50 text-xs h-8"
+                              disabled={downloadingPDF === order.id}
+                              className="border-emerald-200 hover:bg-emerald-50 text-xs h-8 disabled:opacity-50"
                             >
-                              <Download className="h-3 w-3 mr-1" />
-                              Descargar PDF
+                              {downloadingPDF === order.id ? (
+                                <>
+                                  <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                  Generando...
+                                </>
+                              ) : (
+                                <>
+                                  <Download className="h-3 w-3 mr-1" />
+                                  Descargar PDF
+                                </>
+                              )}
                             </Button>
                           </div>
                         </div>
 
-                        {/* Detalles del pedido en grid */}
-                        <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-lg ${statusConfig.bgColor} border ${statusConfig.borderColor}`}>
-                          {/* Información de envío */}
-                          <div>
-                            <h4 className="font-bold text-sm text-gray-900 mb-2 flex items-center">
-                              <MapPin className="h-3 w-3 mr-1 text-emerald-600" />
-                              Información de Envío
-                            </h4>
-                            <div className="space-y-1 text-xs">
-                              <p><span className="font-medium text-gray-700">Dirección:</span> {order.shippingAddress}</p>
-                              {order.shippingCity && (
-                                <p><span className="font-medium text-gray-700">Ciudad:</span> {order.shippingCity}</p>
-                              )}
-                              <p><span className="font-medium text-gray-700">Método:</span> {SHIPPING_METHOD_LABELS[order.shippingMethod as keyof typeof SHIPPING_METHOD_LABELS]}</p>
-                              {order.customerNotes && (
-                                <p><span className="font-medium text-gray-700">Notas:</span> {order.customerNotes}</p>
-                              )}
-                            </div>
-                          </div>
-                          
-                          {/* Resumen de precios */}
-                          <div>
-                            <h4 className="font-bold text-sm text-gray-900 mb-2">Resumen de Precios</h4>
-                            <div className="space-y-1 text-xs">
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Subtotal:</span>
-                                <span className="font-medium">{formatPrice(order.subtotal)}</span>
-                              </div>
-                              {order.discountAmount > 0 && (
-                                <div className="flex justify-between text-emerald-600">
-                                  <span>Descuentos:</span>
-                                  <span className="font-medium">-{formatPrice(order.discountAmount)}</span>
-                                </div>
-                              )}
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Envío:</span>
-                                <span className="font-medium">{order.shippingCost === 0 ? "Gratis" : formatPrice(order.shippingCost)}</span>
-                              </div>
-                              <div className="flex justify-between font-bold text-sm border-t border-gray-300 pt-1 mt-1">
-                                <span>Total:</span>
-                                <span className="text-emerald-700">{formatPrice(order.total)}</span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
                         {/* Lista de productos */}
-                        <div className="mt-4">
+                        <div className="mb-4">
                           <h4 className="font-bold text-sm text-gray-900 mb-2">Productos ({order.items.length})</h4>
                           <div className="space-y-2">
                             {order.items.map((item) => (
@@ -600,6 +643,58 @@ export default function MisPedidosPage() {
                             ))}
                           </div>
                         </div>
+
+                        {/* Detalles del pedido en grid */}
+                        <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-lg ${statusConfig.bgColor} border ${statusConfig.borderColor}`}>
+                          {/* Información de envío */}
+                          <div>
+                            <h4 className="font-bold text-sm text-gray-900 mb-2 flex items-center">
+                              <MapPin className="h-3 w-3 mr-1 text-emerald-600" />
+                              Información de Envío
+                            </h4>
+                            <div className="space-y-1 text-xs">
+                              <p><span className="font-medium text-gray-700">Dirección:</span> {order.shippingAddress}</p>
+                              {order.shippingCity && (
+                                <p><span className="font-medium text-gray-700">Ciudad:</span> {order.shippingCity}</p>
+                              )}
+                              <p><span className="font-medium text-gray-700">Método:</span> {
+                                order.shippingCost === 0 
+                                  ? "Despacho gratuito" 
+                                  : order.shippingMethod === "DESPACHO_GRATIS" 
+                                    ? "Despacho estándar" 
+                                    : SHIPPING_METHOD_LABELS[order.shippingMethod as keyof typeof SHIPPING_METHOD_LABELS]
+                              }</p>
+                              {order.customerNotes && (
+                                <p><span className="font-medium text-gray-700">Notas:</span> {order.customerNotes}</p>
+                              )}
+                            </div>
+                          </div>
+                          
+                          {/* Resumen de precios */}
+                          <div>
+                            <h4 className="font-bold text-sm text-gray-900 mb-2">Resumen de Precios</h4>
+                            <div className="space-y-1 text-xs">
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Subtotal:</span>
+                                <span className="font-medium">{formatPrice(order.subtotal)}</span>
+                              </div>
+                              {order.discountAmount > 0 && (
+                                <div className="flex justify-between text-emerald-600">
+                                  <span>Descuentos:</span>
+                                  <span className="font-medium">-{formatPrice(order.discountAmount)}</span>
+                                </div>
+                              )}
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Envío:</span>
+                                <span className="font-medium">{order.shippingCost === 0 ? "Gratis" : formatPrice(order.shippingCost)}</span>
+                              </div>
+                              <div className="flex justify-between font-bold text-sm border-t border-gray-300 pt-1 mt-1">
+                                <span>Total:</span>
+                                <span className="text-emerald-700">{formatPrice(order.total)}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     </CardContent>
                   </Card>
@@ -608,24 +703,71 @@ export default function MisPedidosPage() {
             )}
           </div>
 
-          {/* Cargar más */}
-          {hasMore && filteredOrders.length > 0 && (
-            <div className="text-center mt-8">
+          {/* Controles de paginación */}
+          {totalPages > 1 && filteredOrders.length > 0 && (
+            <div className="flex flex-col items-center mt-8 space-y-4">
+              {/* Información de paginación */}
+              <div className="text-sm text-gray-600">
+                Página {page} de {totalPages} • {filteredOrders.length} pedidos en esta página
+              </div>
+              
+              {/* Controles de navegación */}
+              <div className="flex items-center space-x-2">
+                {/* Botón Anterior */}
+                <Button
+                  onClick={handlePreviousPage}
+                  disabled={page === 1 || loading}
+                  variant="outline"
+                  size="sm"
+                  className="border-2 border-emerald-300 hover:bg-emerald-50 hover:border-emerald-500 disabled:opacity-50"
+                >
+                  ← Anterior
+                </Button>
+
+                {/* Números de página */}
+                <div className="flex items-center space-x-1">
+                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                    let pageNum;
+                    if (totalPages <= 5) {
+                      pageNum = i + 1;
+                    } else if (page <= 3) {
+                      pageNum = i + 1;
+                    } else if (page >= totalPages - 2) {
+                      pageNum = totalPages - 4 + i;
+                    } else {
+                      pageNum = page - 2 + i;
+                    }
+
+                    return (
               <Button
-                onClick={() => setPage(prev => prev + 1)}
+                        key={pageNum}
+                        onClick={() => handlePageChange(pageNum)}
                 disabled={loading}
+                        variant={pageNum === page ? "default" : "outline"}
+                        size="sm"
+                        className={`min-w-[40px] ${
+                          pageNum === page 
+                            ? "bg-emerald-600 text-white hover:bg-emerald-700" 
+                            : "border-2 border-emerald-300 hover:bg-emerald-50 hover:border-emerald-500"
+                        }`}
+                      >
+                        {pageNum}
+                      </Button>
+                    );
+                  })}
+                </div>
+
+                {/* Botón Siguiente */}
+                <Button
+                  onClick={handleNextPage}
+                  disabled={page === totalPages || loading}
                 variant="outline"
-                className="min-w-[200px] border-2 border-emerald-300 hover:bg-emerald-50 hover:border-emerald-500"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Cargando...
-                  </>
-                ) : (
-                  "Cargar más pedidos"
-                )}
+                  size="sm"
+                  className="border-2 border-emerald-300 hover:bg-emerald-50 hover:border-emerald-500 disabled:opacity-50"
+                >
+                  Siguiente →
               </Button>
+              </div>
             </div>
           )}
 
@@ -651,5 +793,6 @@ export default function MisPedidosPage() {
         </div>
       </div>
     </div>
+    </HydrationBoundary>
   )
 }

@@ -1,8 +1,14 @@
+import { authOptions, prisma } from "@/lib"
+import { NextRequest, NextResponse } from 'next/server'
+import { getServerSession } from 'next-auth'
+
+
+
 // src/app/api/orders/[id]/download-pdf/route.ts
-import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
-import { prisma } from '@/lib/db';
+;
+;
+;
+;
 
 interface RouteParams {
   params: Promise<{
@@ -22,20 +28,42 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     const resolvedParams = await params;
     const orderId = resolvedParams.id;
 
+    // Headers para optimización de caché
+    const headers = new Headers();
+    headers.set('Cache-Control', 'private, max-age=300'); // 5 minutos de caché
+    headers.set('Content-Type', 'application/pdf');
+    headers.set('Content-Disposition', `attachment; filename="comprobante-${orderId}.pdf"`);
+
+    // Consulta optimizada - solo campos necesarios para PDF
     const order = await prisma.order.findUnique({
       where: { 
         id: orderId,
       },
-      include: {
+      select: {
+        id: true,
+        orderNumber: true,
+        status: true,
+        type: true,
+        total: true,
+        subtotal: true,
+        discountAmount: true,
+        shippingCost: true,
+        shippingMethod: true,
+        shippingAddress: true,
+        shippingCity: true,
+        customerNotes: true,
+        createdAt: true,
+        estimatedDate: true,
         items: {
-          include: {
-            product: {
-              select: {
-                name: true,
-                mainImage: true,
-                sku: true,
-              },
-            },
+          select: {
+            id: true,
+            productName: true,
+            productSku: true,
+            quantity: true,
+            unitPrice: true,
+            subtotal: true,
+            productUnit: true,
+            discount: true,
           },
         },
         user: {
@@ -64,23 +92,31 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     const React = await import('react');
     const { OrderComprobante } = await import('@/components/pdf/OrderComprobante');
 
-    // Convertir tipos Prisma a tipos JavaScript nativos
+    // Datos optimizados - ya vienen en el formato correcto de la consulta
     const orderData = {
       id: order.id,
       orderNumber: order.orderNumber,
       status: order.status,
       type: order.type,
       total: Number(order.total),
-      createdAt: order.createdAt.toISOString(),
+      subtotal: Number(order.subtotal),
+      discountAmount: Number(order.discountAmount),
+      shippingCost: Number(order.shippingCost),
       shippingMethod: order.shippingMethod,
+      shippingAddress: order.shippingAddress,
+      shippingCity: order.shippingCity,
+      customerNotes: order.customerNotes,
+      createdAt: order.createdAt.toISOString(),
       estimatedDate: order.estimatedDate?.toISOString(),
       items: order.items.map((item) => ({
         id: item.id,
-        productName: item.product.name,
-        productSku: item.product.sku,
+        productName: item.productName,
+        productSku: item.productSku,
+        productUnit: item.productUnit,
         quantity: item.quantity,
         unitPrice: Number(item.unitPrice),
         subtotal: Number(item.subtotal),
+        discount: item.discount,
       })),
       user: order.user ? {
         name: order.user.name,
@@ -94,15 +130,12 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     // Crear elemento React y generar PDF
     const element = React.createElement(OrderComprobante, { orderData });
     
-    // Usar any para evitar problemas de tipos (es seguro aquí)
+    // Generar PDF con configuración optimizada
     const pdfBuffer = await (ReactPDF as any).renderToBuffer(element);
 
     return new Response(pdfBuffer, {
       status: 200,
-      headers: {
-        'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="comprobante-${order.orderNumber}.pdf"`,
-      },
+      headers,
     });
 
   } catch (error) {

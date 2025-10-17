@@ -1,7 +1,9 @@
 "use client"
 
+
+import { cn } from "@/lib"
 import * as React from "react"
-import { cn } from "@/lib/utils"
+
 
 interface ProgressProps {
   value?: number

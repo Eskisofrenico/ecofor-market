@@ -1,92 +1,36 @@
-// src/app/api/cart/[itemId]/route.ts
+import { withCSRFProtection, ErrorHandler, NotFoundError } from "@/lib"
+import { CartService } from "@/services"
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
-import { prisma } from "@/lib/db"
+import { withBasicAuth, AuthSession } from "@/lib/middleware/auth"
 import { z } from "zod"
-import { Decimal } from "@prisma/client/runtime/library"
+
+
+
+
+
+// src/app/api/cart/[itemId]/route.ts
+
+
+
+
+
+
 
 interface RouteParams {
-  params: {
+  params: Promise<{
     itemId: string
-  }
-}
-
-interface ProductForPricing {
-  id: string
-  name: string
-  sku: string
-  stock: number
-  active: boolean
-  basePrice: Decimal
-  wholesalePrice: Decimal | null
-}
-
-// Esquemas de validación
-const updateItemSchema = z.object({
-  quantity: z.number().min(1).max(999)
-})
-
-// Helper: Verificar que el item pertenece al usuario
-async function validateCartItemOwnership(itemId: string, userId: string) {
-  const cartItem = await prisma.cartItem.findUnique({
-    where: { id: itemId },
-    include: {
-      cart: {
-        select: { userId: true }
-      },
-      product: {
-        select: {
-          id: true,
-          name: true,
-          sku: true,
-          stock: true,
-          active: true,
-          basePrice: true,
-          wholesalePrice: true
-        }
-      }
-    }
-  })
-
-  if (!cartItem) {
-    throw new Error("Item no encontrado")
-  }
-
-  if (cartItem.cart.userId !== userId) {
-    throw new Error("No autorizado")
-  }
-
-  if (!cartItem.product.active) {
-    throw new Error("Producto no disponible")
-  }
-
-  return cartItem
-}
-
-// Helper: Calcular precio según tipo de usuario
-function calculatePrice(product: ProductForPricing, userType: string) {
-  return userType === 'EMPRESA' && product.wholesalePrice 
-    ? Number(product.wholesalePrice)
-    : Number(product.basePrice)
+  }>
 }
 
 // GET - Obtener detalles de un item específico del carrito
-export async function GET(
+async function getCartItemHandler(
   request: NextRequest,
-  { params }: RouteParams
+  { params }: RouteParams,
+  session: AuthSession
 ) {
   try {
-    const session = await getServerSession(authOptions)
-
-    if (!session?.user?.validated) {
-      return NextResponse.json(
-        { error: "Usuario no autorizado o no validado" },
-        { status: 401 }
-      )
-    }
-
-    const cartItem = await validateCartItemOwnership(params.itemId, session.user.id)
+    const { itemId } = await params
+    const cartItem = await CartService.validateCartItemOwnership(itemId, session.user.id)
 
     const itemSubtotal = cartItem.quantity * Number(cartItem.unitPrice)
     const discountAmount = itemSubtotal * (Number(cartItem.discount) / 100)
@@ -110,112 +54,25 @@ export async function GET(
     })
 
   } catch (error) {
-    console.error("Error fetching cart item:", error)
-
-    if (error instanceof Error) {
-      if (error.message === "Item no encontrado") {
-        return NextResponse.json(
-          { error: "Item no encontrado" },
-          { status: 404 }
-        )
-      }
-      if (error.message === "No autorizado") {
-        return NextResponse.json(
-          { error: "No tienes permiso para ver este item" },
-          { status: 403 }
-        )
-      }
-      if (error.message === "Producto no disponible") {
-        return NextResponse.json(
-          { error: "El producto ya no está disponible" },
-          { status: 410 }
-        )
-      }
-    }
-
-    return NextResponse.json(
-      { error: "Error interno del servidor" },
-      { status: 500 }
-    )
+    return ErrorHandler.handleError(error, "/api/cart/[itemId]")
   }
 }
 
 // PATCH - Actualizar cantidad de un item específico
-export async function PATCH(
+async function updateCartItemHandler(
   request: NextRequest,
-  { params }: RouteParams
+  { params }: RouteParams,
+  session: AuthSession
 ) {
   try {
-    const session = await getServerSession(authOptions)
-
-    if (!session?.user?.validated) {
-      return NextResponse.json(
-        { error: "Usuario no autorizado o no validado" },
-        { status: 401 }
-      )
-    }
-
+    const { itemId } = await params
     const body = await request.json()
-    const { quantity } = updateItemSchema.parse(body)
+    const { quantity } = CartService.validateUpdateItemData(body)
 
-    // Verificar que el item pertenece al usuario
-    const cartItem = await validateCartItemOwnership(params.itemId, session.user.id)
+    // Actualizar cantidad usando el servicio
+    const updatedItem = await CartService.updateItemQuantity(itemId, quantity, session.user)
 
-    // Verificar stock disponible
-    if (cartItem.product.stock < quantity) {
-      return NextResponse.json(
-        { error: `Stock insuficiente. Disponible: ${cartItem.product.stock} unidades` },
-        { status: 400 }
-      )
-    }
-
-    // Calcular nuevo precio (por si cambió)
-    const newPrice = calculatePrice(cartItem.product, session.user.type)
-
-    // Actualizar item
-    const updatedItem = await prisma.cartItem.update({
-      where: { id: params.itemId },
-      data: {
-        quantity: quantity,
-        unitPrice: newPrice,
-        updatedAt: new Date()
-      },
-      include: {
-        product: {
-          select: {
-            id: true,
-            name: true,
-            sku: true,
-            stock: true
-          }
-        }
-      }
-    })
-
-    // Actualizar timestamp del carrito
-    await prisma.cart.update({
-      where: { id: cartItem.cartId },
-      data: { updatedAt: new Date() }
-    })
-
-    // Log de actividad
-    await prisma.activityLog.create({
-      data: {
-        userId: session.user.id,
-        action: "cart_update_item_quantity",
-        description: `Actualizó cantidad de ${cartItem.product.name} a ${quantity} unidades`,
-        metadata: {
-          itemId: params.itemId,
-          productId: cartItem.productId,
-          productName: cartItem.product.name,
-          previousQuantity: cartItem.quantity,
-          newQuantity: quantity,
-          unitPrice: newPrice
-        }
-      }
-    })
-
-    const itemSubtotal = quantity * newPrice
+    const itemSubtotal = quantity * Number(updatedItem.unitPrice)
     const discountAmount = itemSubtotal * (Number(updatedItem.discount) / 100)
     const itemTotal = itemSubtotal - discountAmount
 
@@ -233,87 +90,20 @@ export async function PATCH(
     })
 
   } catch (error) {
-    console.error("Error updating cart item:", error)
-
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: "Datos inválidos", details: error.issues },
-        { status: 400 }
-      )
-    }
-
-    if (error instanceof Error) {
-      if (error.message === "Item no encontrado") {
-        return NextResponse.json(
-          { error: "Item no encontrado" },
-          { status: 404 }
-        )
-      }
-      if (error.message === "No autorizado") {
-        return NextResponse.json(
-          { error: "No tienes permiso para modificar este item" },
-          { status: 403 }
-        )
-      }
-      if (error.message === "Producto no disponible") {
-        return NextResponse.json(
-          { error: "El producto ya no está disponible" },
-          { status: 410 }
-        )
-      }
-    }
-
-    return NextResponse.json(
-      { error: "Error interno del servidor" },
-      { status: 500 }
-    )
+    return ErrorHandler.handleError(error, "/api/cart/[itemId]")
   }
 }
 
 // DELETE - Eliminar item específico del carrito
-export async function DELETE(
+async function deleteCartItemHandler(
   request: NextRequest,
-  { params }: RouteParams
+  { params }: RouteParams,
+  session: AuthSession
 ) {
   try {
-    const session = await getServerSession(authOptions)
-
-    if (!session?.user?.validated) {
-      return NextResponse.json(
-        { error: "Usuario no autorizado o no validado" },
-        { status: 401 }
-      )
-    }
-
-    // Verificar que el item pertenece al usuario
-    const cartItem = await validateCartItemOwnership(params.itemId, session.user.id)
-
-    // Eliminar item del carrito
-    await prisma.cartItem.delete({
-      where: { id: params.itemId }
-    })
-
-    // Actualizar timestamp del carrito
-    await prisma.cart.update({
-      where: { id: cartItem.cartId },
-      data: { updatedAt: new Date() }
-    })
-
-    // Log de actividad
-    await prisma.activityLog.create({
-      data: {
-        userId: session.user.id,
-        action: "cart_remove_item",
-        description: `Eliminó ${cartItem.product.name} del carrito`,
-        metadata: {
-          itemId: params.itemId,
-          productId: cartItem.productId,
-          productName: cartItem.product.name,
-          quantity: cartItem.quantity,
-          unitPrice: Number(cartItem.unitPrice)
-        }
-      }
-    })
+    const { itemId } = await params
+    // Eliminar item usando el servicio
+    const cartItem = await CartService.removeItem(itemId, session.user)
 
     return NextResponse.json({
       message: "Producto eliminado del carrito exitosamente",
@@ -326,26 +116,41 @@ export async function DELETE(
     })
 
   } catch (error) {
-    console.error("Error removing cart item:", error)
-
-    if (error instanceof Error) {
-      if (error.message === "Item no encontrado") {
-        return NextResponse.json(
-          { error: "Item no encontrado" },
-          { status: 404 }
-        )
-      }
-      if (error.message === "No autorizado") {
-        return NextResponse.json(
-          { error: "No tienes permiso para eliminar este item" },
-          { status: 403 }
-        )
-      }
-    }
-
-    return NextResponse.json(
-      { error: "Error interno del servidor" },
-      { status: 500 }
-    )
+    return ErrorHandler.handleError(error, "/api/cart/[itemId]")
   }
 }
+
+// Wrappers para manejar parámetros dinámicos con middleware
+function createGetHandler() {
+  return async (request: NextRequest, { params }: RouteParams) => {
+    return withBasicAuth(async (req, session) => {
+      return getCartItemHandler(req, { params }, session)
+    })(request)
+  }
+}
+
+function createPatchHandler() {
+  return async (request: NextRequest, { params }: RouteParams) => {
+    return withCSRFProtection(
+      withBasicAuth(async (req, session) => {
+        return updateCartItemHandler(req, { params }, session)
+      }),
+      { requireAuth: true }
+    )(request)
+  }
+}
+
+function createDeleteHandler() {
+  return async (request: NextRequest, { params }: RouteParams) => {
+    return withCSRFProtection(
+      withBasicAuth(async (req, session) => {
+        return deleteCartItemHandler(req, { params }, session)
+      }),
+      { requireAuth: true }
+    )(request)
+  }
+}
+
+export const GET = createGetHandler()
+export const PATCH = createPatchHandler()
+export const DELETE = createDeleteHandler()

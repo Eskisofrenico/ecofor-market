@@ -1,12 +1,5 @@
-// ============================================
-// COMPONENTE: WelcomeSection
-// Sección de bienvenida con información del usuario
-// ============================================
-
 "use client"
-
-import { Card } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { Card, Badge } from "@/components/ui"
 import { 
   User, 
   Building, 
@@ -15,6 +8,17 @@ import {
   Leaf, 
   ShieldCheck 
 } from "lucide-react"
+
+
+// ============================================
+// COMPONENTE: WelcomeSection
+// Sección de bienvenida con información del usuario
+// ============================================
+
+
+
+
+
 
 interface WelcomeSectionProps {
   userName: string

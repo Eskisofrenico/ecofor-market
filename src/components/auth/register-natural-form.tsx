@@ -1,16 +1,35 @@
 "use client"
-
-import { useState } from "react"
+import { Button, Input, Label, Card, CardContent, CardDescription, CardHeader, CardTitle, Alert, AlertDescription } from "@/components/ui"
+import { registerNaturalSchema, type RegisterNaturalData } from "@/lib"
+import { useCSRF } from "@/hooks"
+import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { registerNaturalSchema, type RegisterNaturalData } from "@/lib/validations"
 import { User, Mail, Phone, Lock, FileText, ArrowLeft, Clock } from "lucide-react"
+import { useScrollOptimization, useFastScrollDetection } from "@/hooks/useScrollOptimization"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 interface RegisterNaturalFormProps {
   onBack: () => void
@@ -19,7 +38,38 @@ interface RegisterNaturalFormProps {
 export function RegisterNaturalForm({ onBack }: RegisterNaturalFormProps) {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
+  const [isScrolling, setIsScrolling] = useState(false)
+  const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const router = useRouter()
+  const { token: csrfToken, isLoading: csrfLoading, error: csrfError } = useCSRF()
+
+  // Aplicar optimizaciones de scroll
+  useScrollOptimization()
+  useFastScrollDetection()
+
+  // Detectar scroll activo para optimizar rendering
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolling(true)
+      
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current)
+      }
+      
+      scrollTimeoutRef.current = setTimeout(() => {
+        setIsScrolling(false)
+      }, 150)
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    
+    return () => {
+      window.removeEventListener('scroll', handleScroll)
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current)
+      }
+    }
+  }, [])
 
   const {
     register,
@@ -30,13 +80,21 @@ export function RegisterNaturalForm({ onBack }: RegisterNaturalFormProps) {
   })
 
   const onSubmit = async (data: RegisterNaturalData) => {
+    if (!csrfToken) {
+      setError("Error de seguridad. Recarga la página e intenta de nuevo.")
+      return
+    }
+
     setIsLoading(true)
     setError("")
 
     try {
       const response = await fetch("/api/auth/register", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken
+        },
         body: JSON.stringify({ ...data, type: "NATURAL" })
       })
 
@@ -67,7 +125,7 @@ export function RegisterNaturalForm({ onBack }: RegisterNaturalFormProps) {
         </Button>
         
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl shadow-xl mb-4">
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl shadow-optimized mb-4 animation-optimized">
             <User className="w-8 h-8 text-white" />
           </div>
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Registro Persona Natural</h1>
@@ -75,7 +133,7 @@ export function RegisterNaturalForm({ onBack }: RegisterNaturalFormProps) {
         </div>
       </div>
 
-      <Card className="backdrop-blur-sm bg-white/80 border-0 shadow-2xl">
+      <Card className={`backdrop-blur-optimized bg-white/80 border-0 shadow-optimized transition-all duration-300 ${isScrolling ? 'shadow-lg' : 'shadow-2xl'}`}>
         <CardHeader className="text-center pb-6">
           <CardTitle className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-blue-700 bg-clip-text text-transparent">
             Información Personal
@@ -110,7 +168,7 @@ export function RegisterNaturalForm({ onBack }: RegisterNaturalFormProps) {
                   <Input
                     id="name"
                     placeholder="Juan Pérez"
-                    className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500 bg-white/70"
+                    className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500 bg-white/70 gpu-accelerated"
                     {...register("name")}
                   />
                 </div>
@@ -135,7 +193,7 @@ export function RegisterNaturalForm({ onBack }: RegisterNaturalFormProps) {
                   <Input
                     id="rut"
                     placeholder="12345678-9"
-                    className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500 bg-white/70"
+                    className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500 bg-white/70 gpu-accelerated"
                     {...register("rut")}
                   />
                 </div>
@@ -161,7 +219,7 @@ export function RegisterNaturalForm({ onBack }: RegisterNaturalFormProps) {
                     id="email"
                     type="email"
                     placeholder="juan@email.com"
-                    className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500 bg-white/70"
+                    className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500 bg-white/70 gpu-accelerated"
                     {...register("email")}
                   />
                 </div>
@@ -186,7 +244,7 @@ export function RegisterNaturalForm({ onBack }: RegisterNaturalFormProps) {
                   <Input
                     id="phone"
                     placeholder="+56912345678"
-                    className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500 bg-white/70"
+                    className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500 bg-white/70 gpu-accelerated"
                     {...register("phone")}
                   />
                 </div>
@@ -214,7 +272,7 @@ export function RegisterNaturalForm({ onBack }: RegisterNaturalFormProps) {
                   <Input
                     id="shippingAddress"
                     placeholder="Av. Principal 123, Concepción"
-                    className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500 bg-white/70"
+                    className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500 bg-white/70 gpu-accelerated"
                     {...register("shippingAddress")}
                   />
                 </div>
@@ -240,7 +298,7 @@ export function RegisterNaturalForm({ onBack }: RegisterNaturalFormProps) {
                     id="password"
                     type="password"
                     placeholder="••••••••"
-                    className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500 bg-white/70"
+                    className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500 bg-white/70 gpu-accelerated"
                     {...register("password")}
                   />
                 </div>
@@ -256,7 +314,7 @@ export function RegisterNaturalForm({ onBack }: RegisterNaturalFormProps) {
             </div>
 
             {/* Información adicional */}
-            <div className="bg-blue-50 rounded-xl p-6 border border-blue-100">
+            <div className="bg-blue-50 rounded-xl p-6 border border-blue-100 gpu-accelerated">
               <div className="flex items-start space-x-3">
                 <div className="flex-shrink-0">
                   <svg className="w-5 h-5 text-blue-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -283,7 +341,7 @@ export function RegisterNaturalForm({ onBack }: RegisterNaturalFormProps) {
                 </Button>
                 <Button 
                   type="submit" 
-                  className="flex-1 h-12 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-semibold shadow-lg transform transition-all duration-200 hover:scale-[1.02] disabled:hover:scale-100" 
+                  className="flex-1 h-12 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-semibold shadow-optimized transform transition-all duration-200 hover:scale-[1.02] disabled:hover:scale-100 animation-optimized" 
                   disabled={isLoading}
                 >
                   {isLoading ? (

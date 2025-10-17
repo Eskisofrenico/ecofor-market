@@ -1,8 +1,11 @@
 'use client'
-
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, Badge, Button, Input, Label } from "@/components/ui"
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
+
+import { HydrationBoundary } from "@/components/HydrationBoundary"
+
 import { 
   ArrowLeft,
   Package,
@@ -24,11 +27,16 @@ import {
   Building2,
   ShoppingCart
 } from 'lucide-react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+
+
+
+
+
+
+
+
+
+
 
 type OrderStatus = 
   | 'RECIBIDO' 
@@ -104,7 +112,7 @@ const STATUS_CONFIG: Record<OrderStatus, {
   bgColor: string
   textColor: string
   borderColor: string
-  icon: any
+  icon: React.ComponentType<{ className?: string }>
 }> = {
   RECIBIDO: {
     label: 'Recibido',
@@ -435,12 +443,14 @@ export default function AdminOrderDetailPage({ params }: RouteParams) {
 
   if (sessionStatus === 'loading' || loading || !orderId) {
     return (
+    <HydrationBoundary>
       <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-blue-50 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-emerald-600 mx-auto mb-4"></div>
           <p className="text-gray-600 font-medium text-lg">Cargando pedido...</p>
         </div>
       </div>
+    </HydrationBoundary>
     )
   }
 

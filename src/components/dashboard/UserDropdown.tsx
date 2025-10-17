@@ -1,13 +1,7 @@
-// ============================================
-// COMPONENTE: UserDropdown
-// Menú desplegable del usuario con opciones según rol
-// ============================================
-
 "use client"
-
+import { Badge } from "@/components/ui"
 import { useRouter } from "next/navigation"
 import { signOut } from "next-auth/react"
-import { Badge } from "@/components/ui/badge"
 import { 
   User, 
   Building, 
@@ -16,6 +10,22 @@ import {
   FileText 
 } from "lucide-react"
 import { ROUTES, API_ENDPOINTS } from "@/lib/constants/dashboard"
+
+
+
+
+
+// ============================================
+// COMPONENTE: UserDropdown
+// Menú desplegable del usuario con opciones según rol
+// ============================================
+
+
+
+
+
+
+
 
 interface UserDropdownProps {
   isOpen: boolean
@@ -74,7 +84,7 @@ export function UserDropdown({
 
   return (
     <div className="absolute top-full right-0 mt-2 w-72 z-[9999] animate-in fade-in duration-200">
-      <div className="backdrop-blur-sm bg-white/95 rounded-2xl shadow-2xl border border-emerald-100 overflow-hidden">
+      <div className="backdrop-blur-sm bg-white/95 rounded-2xl shadow-2xl border border-emerald-100 overflow-hidden" onClick={(e) => e.stopPropagation()}>
         {/* User Info Header */}
         <div className="p-4 bg-gradient-to-r from-emerald-50 to-teal-50 border-b border-emerald-100">
           <div className="flex items-center space-x-3">
@@ -151,18 +161,6 @@ export function UserDropdown({
               <span>Mis Pedidos</span>
             </button>
           )}
-
-          {/* Configuración - Para todos */}
-          <button 
-            onClick={() => navigateTo(ROUTES.CONFIGURACION)}
-            className="flex items-center space-x-3 w-full px-4 py-3 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-            <span>Configuración</span>
-          </button>
 
           {/* Divider */}
           <div className="border-t border-gray-200 my-2"></div>

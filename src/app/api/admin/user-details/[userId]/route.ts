@@ -1,7 +1,12 @@
+import { prisma } from "@/lib"
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
-import { prisma } from "@/lib/db"
+import { withStaffAuth, AuthSession } from "@/lib/middleware/auth"
+
+
+
+
+
+
 
 // Actualizar interface para Next.js 15
 interface RouteParams {
@@ -10,21 +15,12 @@ interface RouteParams {
   }>
 }
 
-export async function GET(
+async function getUserDetailsHandler(
   request: NextRequest,
-  { params }: RouteParams // Ahora params es una Promise
+  { params }: RouteParams,
+  session: AuthSession
 ) {
   try {
-    const session = await getServerSession(authOptions)
-
-    const hasAccess = session?.user?.role === 'ADMIN' || session?.user?.role === 'VENDEDOR'
-    if (!session || !hasAccess) {
-      return NextResponse.json(
-        { error: "No autorizado" },
-        { status: 401 }
-      )
-    }
-
     // Resolver params de forma asíncrona
     const resolvedParams = await params
     const { userId } = resolvedParams
@@ -125,3 +121,14 @@ export async function GET(
     )
   }
 }
+
+// Wrapper para manejar parámetros dinámicos con middleware
+function createGetHandler() {
+  return async (request: NextRequest, { params }: RouteParams) => {
+    return withStaffAuth(async (req, session) => {
+      return getUserDetailsHandler(req, { params }, session)
+    })(request)
+  }
+}
+
+export const GET = createGetHandler()

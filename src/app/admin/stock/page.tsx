@@ -1,13 +1,10 @@
 "use client"
-
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Badge, Progress, Alert, AlertDescription } from "@/components/ui"
+import { HydrationBoundary } from "@/components"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
+import { useCSRF } from "@/hooks"
 import { useEffect, useState, useCallback, useRef } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Progress } from "@/components/ui/progress"
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ArrowLeft, Upload, Download, FileSpreadsheet, CheckCircle, AlertCircle, RefreshCw, Eye, X, AlertTriangle, Trash2, Plus, Edit, TrendingUp, Info } from "lucide-react"
 
 // ================================
@@ -146,6 +143,7 @@ type OperationMode = 'sync_all' | 'update_only' | 'add_only'
 export default function AdminStockPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
+  const { token: csrfToken, isLoading: csrfLoading, error: csrfError } = useCSRF()
 
   // Estados principales
   const [uploadStatus, setUploadStatus] = useState<'idle' | 'ready' | 'analyzing' | 'uploading' | 'success' | 'error' | 'awaiting_decision' | 'awaiting_confirmation'>('idle')
@@ -389,15 +387,42 @@ useEffect(() => {
   }
 }, [session, status, router, loadStats, checkForActiveUploads])
 
-  // Cleanup al desmontar componente
+  // Bloquear scroll del body cuando hay modales abiertos
   useEffect(() => {
+    const hasOpenModal = showAnalysisModal || showConfirmationModal || showErrorModal || showReconnectModal
+    
+    if (hasOpenModal) {
+      // Guardar el scroll actual y bloquearlo
+      const scrollY = window.scrollY
+      document.body.style.position = 'fixed'
+      document.body.style.top = `-${scrollY}px`
+      document.body.style.width = '100%'
+      document.body.style.overflow = 'hidden'
+    } else {
+      // Restaurar el scroll
+      const scrollY = document.body.style.top
+      document.body.style.position = ''
+      document.body.style.top = ''
+      document.body.style.width = ''
+      document.body.style.overflow = ''
+      if (scrollY) {
+        window.scrollTo(0, parseInt(scrollY || '0') * -1)
+      }
+    }
+    
+    // Cleanup al desmontar componente
     return () => {
       if (eventSource) {
         console.log('[FRONTEND] Cleanup: cerrando EventSource')
         eventSource.close()
       }
+      // Asegurar que el scroll se restaure al desmontar
+      document.body.style.position = ''
+      document.body.style.top = ''
+      document.body.style.width = ''
+      document.body.style.overflow = ''
     }
-  }, [eventSource])
+  }, [eventSource, showAnalysisModal, showConfirmationModal, showErrorModal, showReconnectModal])
 
   // Manejar selección de archivo
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -419,7 +444,21 @@ useEffect(() => {
   const analyzeFile = async () => {
     if (!selectedFile) return
     
+    // Verificar que tenemos el token CSRF
+    if (!csrfToken) {
+      console.error('[FRONTEND] Token CSRF no disponible')
+      setUploadStatus('error')
+      setErrorDetails({
+        error: 'Token de seguridad no disponible',
+        details: ['No se pudo obtener el token de seguridad necesario para la operación'],
+        suggestion: 'Recarga la página e intenta nuevamente.'
+      })
+      setShowErrorModal(true)
+      return
+    }
+    
     console.log('[FRONTEND] === INICIANDO ANÁLISIS ===')
+    console.log('[FRONTEND] Token CSRF:', csrfToken ? 'Disponible' : 'No disponible')
     
     isCompletedRef.current = false // Reset del estado completado
     setUploadStatus('analyzing')
@@ -435,12 +474,15 @@ useEffect(() => {
       
       const formData = new FormData()
       formData.append('file', selectedFile)
-      formData.append('operationMode', 'analyze')
+      formData.append('operationMode', 'analyze_only')
       
       console.log('[FRONTEND] Haciendo petición POST...')
       
       const response = await fetch('/api/admin/upload-stock', {
         method: 'POST',
+        headers: {
+          'X-CSRF-Token': csrfToken
+        },
         body: formData
       })
       
@@ -515,7 +557,21 @@ useEffect(() => {
       return
     }
     
+    // Verificar que tenemos el token CSRF
+    if (!csrfToken) {
+      console.error('[FRONTEND] Token CSRF no disponible para procesamiento')
+      setUploadStatus('error')
+      setErrorDetails({
+        error: 'Token de seguridad no disponible',
+        details: ['No se pudo obtener el token de seguridad necesario para la operación'],
+        suggestion: 'Recarga la página e intenta nuevamente.'
+      })
+      setShowErrorModal(true)
+      return
+    }
+    
     console.log(`[FRONTEND] Procesando con modo: ${mode}, confirm: ${confirm}, uploadId: ${uploadId}`)
+    console.log('[FRONTEND] Token CSRF:', csrfToken ? 'Disponible' : 'No disponible')
     
     isCompletedRef.current = false // Reset del estado completado
     setUploadStatus('uploading')
@@ -537,6 +593,9 @@ useEffect(() => {
       
       const response = await fetch('/api/admin/upload-stock', {
         method: 'POST',
+        headers: {
+          'X-CSRF-Token': csrfToken
+        },
         body: formData
       })
       
@@ -644,7 +703,7 @@ useEffect(() => {
   // Loading inicial
   if (status === "loading") {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 flex items-center justify-center">
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 flex items-center justify-center">
         <RefreshCw className="w-8 h-8 text-emerald-600 animate-spin" />
       </div>
     )
@@ -655,7 +714,8 @@ useEffect(() => {
   if (!session || !hasAccess) return null
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50">
+    <HydrationBoundary>
+      <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50">
       
       {/* NUEVO MODAL: Detección de Operaciones Activas */}
       {showReconnectModal && activeUploadsFound.length > 0 && (
@@ -1532,5 +1592,6 @@ useEffect(() => {
         </Card>
       </div>
     </div>
+    </HydrationBoundary>
   )
 }

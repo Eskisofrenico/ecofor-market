@@ -1,7 +1,13 @@
+
+
+
+
+
+
+
+import { authOptions, prisma } from "@/lib"
 import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
-import { prisma } from "@/lib/db"
 import * as XLSX from 'xlsx'
 
 interface TemplateRow {
@@ -68,10 +74,10 @@ export async function GET(request: NextRequest) {
             console.log(`  - ${p.sku}: Stock ${p.stock}, Actualizado: ${p.updatedAt}`)
           })
         } else {
-          console.log('[DOWNLOAD TEMPLATE] ⚠️ No se encontraron productos P000005 o P000006')
+          console.log('[DOWNLOAD TEMPLATE] No se encontraron productos P000005 o P000006')
         }
       } else {
-        console.log('[DOWNLOAD TEMPLATE] ⚠️ No se encontraron productos en la consulta')
+        console.log('[DOWNLOAD TEMPLATE] No se encontraron productos en la consulta')
       }
 
       templateData = products.map(product => ({

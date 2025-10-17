@@ -1,80 +1,56 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
-import { Check } from 'lucide-react'
-import Image from 'next/image'
 
 interface AnimatedOrderButtonProps {
   onComplete: () => void
   disabled?: boolean
   totalAmount?: string
   loading?: boolean
+  buttonText?: string
 }
 
 export default function AnimatedOrderButton({ 
   onComplete, 
   disabled = false, 
   totalAmount,
-  loading = false
+  loading = false,
+  buttonText = 'Confirmar Pedido'
 }: AnimatedOrderButtonProps) {
-  const [isAnimating, setIsAnimating] = useState(false)
+  const [isProcessing, setIsProcessing] = useState(false)
 
   const handleClick = () => {
-    if (disabled || isAnimating || loading) return
+    if (disabled || loading || isProcessing) return
     
-    setIsAnimating(true)
-    
-    // Llamar onComplete después de la animación (7.5 segundos)
-    setTimeout(() => {
-      onComplete()
-      setIsAnimating(false)
-    }, 7500)
+    setIsProcessing(true)
+    onComplete()
   }
+
+  // Reset processing state when loading changes
+  useEffect(() => {
+    if (!loading) {
+      setIsProcessing(false)
+    }
+  }, [loading])
+
+  const displayText = loading ? 'Procesando...' : isProcessing ? 'Confirmando...' : buttonText
 
   return (
     <div className="relative">
       <button
-        className={`ecofor-order-button ${isAnimating ? 'animate' : ''}`}
+        className="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 disabled:from-emerald-400 disabled:to-emerald-500 text-white font-bold py-5 px-12 rounded-xl shadow-lg hover:shadow-xl disabled:shadow-md transition-all duration-200 disabled:cursor-not-allowed transform hover:scale-[1.02] active:scale-[0.98]"
         onClick={handleClick}
-        disabled={disabled || isAnimating || loading}
+        disabled={disabled || loading || isProcessing}
       >
-        <span className="default">
-          {loading ? 'Procesando...' : 'Confirmar Pedido'}
-        </span>
-        <span className="success">
-          Pedido Confirmado
-          <svg viewBox="0 0 12 10">
-            <polyline points="1.5 6 4.5 9 10.5 1"></polyline>
-          </svg>
-        </span>
-        
-        {/* Elementos de la animación */}
-        <div className="box"></div>
-          <div className="truck">
-            <div className="back">
-              <div className="ecofor-logo">
-                <Image 
-                  src="/images/logo-ecofor.png"
-                  alt="ECOFOR"
-                  width={55}
-                  height={45}
-                  priority
-                />
-              </div>
-            </div>
-            <div className="front">
-              <div className="window"></div>
-            </div>
-            <div className="light top"></div>
-            <div className="light bottom"></div>
-          </div>
-        <div className="lines"></div>
+        {displayText}
       </button>
       
-      {totalAmount && !isAnimating && (
-        <p className="text-center text-sm text-gray-600 mt-2">
-          Total a pagar: <span className="font-bold text-emerald-600">{totalAmount}</span>
-        </p>
+      {totalAmount && !loading && (
+        <div className="mt-4 p-4 bg-gradient-to-r from-emerald-50 to-teal-50 rounded-lg border border-emerald-200">
+          <p className="text-center text-sm text-gray-700">
+            Total a pagar: <span className="font-bold text-lg text-emerald-700">{totalAmount}</span>
+          </p>
+        </div>
       )}
     </div>
   )

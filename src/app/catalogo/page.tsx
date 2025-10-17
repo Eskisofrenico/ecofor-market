@@ -1,20 +1,27 @@
 "use client"
 
 import { Suspense } from "react"
+import { NoSSR } from "@/components/ui/no-ssr"
 import { useSession } from "next-auth/react"
-import { useEffect, useState } from "react"
+import { useEffect, useState, useCallback } from "react"
 import { useSearchParams } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
-import { Search, Package, ArrowLeft, Grid, List, Star, Check, AlertCircle, ShoppingCart, Eye, User, ChevronDown, Settings, LogOut, FileText, CreditCard, TrendingUp } from "lucide-react"
+import { CustomDropdown } from "@/components/ui/custom-dropdown"
+import { Search, Package, ArrowLeft, Grid, List, Star, Check, AlertCircle, ShoppingCart, Eye, User, ChevronDown, LogOut, FileText, CreditCard, TrendingUp, Loader2, X } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { useCart } from "@/contexts/CartContext"
-import { CartIcon } from "@/components/ui/cart-icon"
-import { CartSidebar } from "@/components/ui/cart-sidebar"
+import { useCatalog } from "@/contexts/CatalogContext"
+import { ProductCardWrapper } from "@/components/ui/product-card-wrapper"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { useDropdown } from "@/hooks/useDropdown"
+import { useRouter } from "next/navigation"
+
+
+import { HydrationBoundary } from "@/components/HydrationBoundary"
 
 interface Category {
   id: string
@@ -33,34 +40,182 @@ interface Product {
   basePrice: number
   wholesalePrice: number
   stock: number
+  minStock: number
   brand: string
   unit: string
+  weight: number
+  dimensions: string
+  categoryId: string
+  images: string[]
+  mainImage: string
   featured: boolean
+  active: boolean
+  promotion: boolean
+  promotionPrice: number
+  promotionStart: string
+  promotionEnd: string
+  tags: string[]
+  finalPrice: number
+  originalPrice: number
+  isOnPromotion: boolean
+  priceDisplay: {
+    final: number
+    original: number | null
+    discount: number
+  }
+  stockStatus: {
+    inStock: boolean
+    lowStock: boolean
+    outOfStock: boolean
+  }
   category: {
     name: string
     slug: string
   }
 }
 
-// Tipo para las opciones de ordenamiento
 type SortByOption = 'name' | 'price-low' | 'price-high' | 'stock' | 'featured'
 
-// Componente que contiene el contenido del catálogo - usa useSearchParams
+// Tipo compatible con ProductCardWrapper
+type ProductCardProduct = {
+  id: string
+  name: string
+  sku: string
+  basePrice: number
+  wholesalePrice?: number
+  stock: number
+  unit: string
+  categoryId: string
+  mainImage?: string
+  images?: string[]
+  slug?: string
+  shortDescription?: string
+  brand?: string
+  weight?: number
+  dimensions?: string
+  featured?: boolean
+  tags?: string[]
+  category?: {
+    name: string
+    slug: string
+  }
+}
+
+function CatalogoLoading() {
+  return (
+    <NoSSR>
+      <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 relative overflow-hidden">
+        {/* Background decorative elements */}
+        <div className="absolute inset-0 opacity-30">
+          <div className="absolute top-20 left-20 w-32 h-32 bg-emerald-200 rounded-full blur-xl"></div>
+          <div className="absolute top-40 right-32 w-24 h-24 bg-teal-200 rounded-full blur-lg"></div>
+          <div className="absolute bottom-32 left-1/4 w-40 h-40 bg-green-100 rounded-full blur-2xl"></div>
+          <div className="absolute bottom-20 right-20 w-28 h-28 bg-emerald-100 rounded-full blur-xl"></div>
+        </div>
+
+        {/* Grid pattern overlay */}
+        <div className="absolute inset-0 opacity-5">
+          <div className="absolute inset-0" style={{
+            backgroundImage: `url("data:image/svg+xml,%3csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3e%3cg fill='none' fill-rule='evenodd'%3e%3cg fill='%23059669' fill-opacity='0.4'%3e%3ccircle cx='30' cy='30' r='1.5'/%3e%3c/g%3e%3c/g%3e%3c/svg%3e")`,
+          }}></div>
+        </div>
+
+        <div className="relative z-10 min-h-screen flex items-center justify-center">
+          <div className="text-center">
+            {/* Título ECOFOR */}
+            <div className="mb-8">
+              <h1 className="text-4xl font-extrabold text-gray-900 mb-2">ECOFOR MARKET</h1>
+              <p className="text-lg text-emerald-600 font-semibold">Catálogo de Productos</p>
+            </div>
+
+            {/* Loading Animation */}
+            <div className="relative mb-6">
+              <div className="flex justify-center items-center space-x-2">
+                <div className="w-3 h-3 bg-emerald-500 rounded-full animate-bounce"></div>
+                <div className="w-3 h-3 bg-emerald-500 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
+                <div className="w-3 h-3 bg-emerald-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+              </div>
+            </div>
+
+            <p className="text-gray-700 text-lg font-medium">Preparando tu catálogo...</p>
+            <p className="text-gray-500 text-sm mt-2">Cargando productos y categorías</p>
+          </div>
+        </div>
+      </div>
+    </NoSSR>
+  )
+}
+
 function CatalogoContent() {
   const { data: session } = useSession()
   const searchParams = useSearchParams()
   const { addItem, canUseCart } = useCart()
-  
+  const { setIsLoading: setCatalogLoading } = useCatalog()
+
   const [categories, setCategories] = useState<Category[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [sortBy, setSortBy] = useState<SortByOption>('featured')
-  const [showUserMenu, setShowUserMenu] = useState(false)
+  const { isOpen: showUserMenu, toggle, close } = useDropdown('user-dropdown-catalogo')
+  const { isOpen: showCategoryMenu, toggle: toggleCategory, close: closeCategory } = useDropdown('category-dropdown-catalogo')
+  const [isNavigating, setIsNavigating] = useState(false)
+  const [cameFromHome, setCameFromHome] = useState(false)
   
-  // Estados para el carrito
+  // Estado para notificación de pedido confirmado
+  const [showOrderNotification, setShowOrderNotification] = useState(false)
+  const [confirmedOrderId, setConfirmedOrderId] = useState<string | null>(null)
+  const router = useRouter()
+
+  // Detectar si el usuario viene desde la página de inicio
+  useEffect(() => {
+    // Verificar sessionStorage para una detección más confiable
+    const cameFromHomeStorage = sessionStorage.getItem('cameFromHome') === 'true'
+    setCameFromHome(cameFromHomeStorage)
+  }, [])
+
+  // Limpiar sessionStorage cuando el componente se desmonte
+  useEffect(() => {
+    return () => {
+      if (cameFromHome) {
+        sessionStorage.removeItem('cameFromHome')
+      }
+    }
+  }, [cameFromHome])
+
+  // Cerrar dropdowns cuando se hace click fuera
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement
+      if (!target.closest('#category-dropdown-catalogo')) {
+        closeCategory()
+      }
+    }
+
+    if (showCategoryMenu) {
+      document.addEventListener('click', handleClickOutside)
+      return () => document.removeEventListener('click', handleClickOutside)
+    }
+  }, [showCategoryMenu, closeCategory])
+
+  // Función optimizada para navegar (dashboard o inicio según el contexto)
+  const handleNavigateToDashboard = useCallback(() => {
+    if (isNavigating) return // Evitar múltiples navegaciones
+    
+    setIsNavigating(true)
+    
+    // Si no hay sesión o usuario no validado, siempre ir al inicio
+    if (!session || !session.user?.validated) {
+      router.push('/')
+    } else {
+      // Si hay sesión válida, ir al dashboard
+      router.push('/dashboard')
+    }
+  }, [isNavigating, session, router])
+
   const [addingToCart, setAddingToCart] = useState<string | null>(null)
   const [addedProducts, setAddedProducts] = useState<Set<string>>(new Set())
   const [cartMessage, setCartMessage] = useState<{type: 'success' | 'error', message: string} | null>(null)
@@ -68,15 +223,50 @@ function CatalogoContent() {
   useEffect(() => {
     fetchCatalogData()
     
-    // Leer categoría desde URL
     const categoriaFromUrl = searchParams.get('categoria')
     if (categoriaFromUrl) {
       setSelectedCategory(categoriaFromUrl)
+    }
+
+    // Precargar el dashboard o inicio según el contexto para mejorar la navegación
+    if (!session?.user?.validated && cameFromHome) {
+      router.prefetch('/')
+    } else {
+      router.prefetch('/dashboard')
+    }
+  }, [searchParams, router, session?.user?.validated, cameFromHome])
+
+  // Detectar confirmación de pedido
+  useEffect(() => {
+    const orderConfirmed = searchParams.get('orderConfirmed')
+    const orderId = searchParams.get('orderId')
+    const orderNumber = searchParams.get('orderNumber')
+    
+    if (orderConfirmed === 'true' && orderId) {
+      setConfirmedOrderId(orderNumber || orderId) // Usar orderNumber si está disponible
+      setShowOrderNotification(true)
+      
+      // Limpiar URL después de mostrar la notificación
+      const url = new URL(window.location.href)
+      url.searchParams.delete('orderConfirmed')
+      url.searchParams.delete('orderId')
+      url.searchParams.delete('orderNumber')
+      window.history.replaceState({}, '', url.toString())
+      
+      // Auto-ocultar notificación después de 8 segundos
+      setTimeout(() => {
+        setShowOrderNotification(false)
+        setConfirmedOrderId(null)
+      }, 8000)
     }
   }, [searchParams])
 
   const fetchCatalogData = async () => {
     try {
+      setLoading(true)
+      setCatalogLoading(true) // Sincronizar con el contexto global
+      setError(null)
+
       const [categoriesRes, productsRes] = await Promise.all([
         fetch("/api/catalog/categories"),
         fetch("/api/catalog/products")
@@ -84,13 +274,15 @@ function CatalogoContent() {
       
       const categoriesData = await categoriesRes.json()
       const productsData = await productsRes.json()
-      
+
       setCategories(categoriesData.categories || [])
       setProducts(productsData.products || [])
-    } catch (error) {
-      console.error("Error fetching catalog:", error)
+    } catch (err) {
+      setError("Error al cargar el catálogo")
+      console.error("Error fetching catalog:", err)
     } finally {
       setLoading(false)
+      setCatalogLoading(false) // Sincronizar con el contexto global
     }
   }
 
@@ -100,7 +292,6 @@ function CatalogoContent() {
     setAddingToCart(product.id)
     
     try {
-      // Agregar await aquí para esperar la Promise
       const success = await addItem(product, quantity)
       
       if (success) {
@@ -136,28 +327,27 @@ function CatalogoContent() {
     }
   }
 
-  // Filtrar y ordenar productos
-  const filteredProducts = products.filter(product => {
-    const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         product.sku.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         product.brand?.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesCategory = !selectedCategory || product.category.slug === selectedCategory
-    return matchesSearch && matchesCategory
-  }).sort((a, b) => {
-    switch (sortBy) {
-      case 'name':
-        return a.name.localeCompare(b.name)
-      case 'price-low':
-        return (a.wholesalePrice || a.basePrice) - (b.wholesalePrice || b.basePrice)
-      case 'price-high':
-        return (b.wholesalePrice || b.basePrice) - (a.wholesalePrice || a.basePrice)
-      case 'stock':
-        return b.stock - a.stock
-      case 'featured':
-      default:
-        return (b.featured ? 1 : 0) - (a.featured ? 1 : 0)
-    }
-  })
+  const getPrice = (product: Product) => {
+    return product.finalPrice
+  }
+
+  const sortProducts = (products: Product[]) => {
+    return [...products].sort((a, b) => {
+      switch (sortBy) {
+        case 'name':
+          return a.name.localeCompare(b.name)
+        case 'price-low':
+          return getPrice(a) - getPrice(b)
+        case 'price-high':
+          return getPrice(b) - getPrice(a)
+        case 'stock':
+          return b.stock - a.stock
+        case 'featured':
+        default:
+          return (b.featured ? 1 : 0) - (a.featured ? 1 : 0)
+      }
+    })
+  }
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('es-CL', {
@@ -166,29 +356,84 @@ function CatalogoContent() {
     }).format(price)
   }
 
-  const getPrice = (product: Product) => {
-    if (!session?.user.validated) return null
-    
-    if (session.user.type === "EMPRESA" && product.wholesalePrice) {
-      return product.wholesalePrice
-    }
-    
-    return product.basePrice
-  }
+  const filteredProducts = sortProducts(
+    products.filter(product => {
+      const matchesSearch = !searchTerm || 
+        product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        product.sku.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        product.brand?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        product.shortDescription?.toLowerCase().includes(searchTerm.toLowerCase())
 
-  const canViewPrices = session?.user.validated
+      const matchesCategory = !selectedCategory || 
+        product.category.slug === selectedCategory
+
+      return matchesSearch && matchesCategory
+    })
+  )
+
+  const canViewPrices = Boolean(session?.user?.validated)
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="relative">
-            <div className="absolute inset-0 bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-full blur opacity-75 animate-pulse"></div>
-            <div className="relative bg-white rounded-full p-6 shadow-2xl">
-              <div className="animate-spin rounded-full h-12 w-12 border-4 border-emerald-200 border-t-emerald-600 mx-auto"></div>
+    <HydrationBoundary>
+      <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 relative overflow-hidden">
+        {/* Background decorative elements */}
+        <div className="absolute inset-0 opacity-30">
+          <div className="absolute top-20 left-20 w-32 h-32 bg-emerald-200 rounded-full blur-xl"></div>
+          <div className="absolute top-40 right-32 w-24 h-24 bg-teal-200 rounded-full blur-lg"></div>
+          <div className="absolute bottom-32 left-1/4 w-40 h-40 bg-green-100 rounded-full blur-2xl"></div>
+          <div className="absolute bottom-20 right-20 w-28 h-28 bg-emerald-100 rounded-full blur-xl"></div>
+        </div>
+
+        {/* Grid pattern overlay */}
+        <div className="absolute inset-0 opacity-5">
+          <div className="absolute inset-0" style={{
+            backgroundImage: `url("data:image/svg+xml,%3csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3e%3cg fill='none' fill-rule='evenodd'%3e%3cg fill='%23059669' fill-opacity='0.4'%3e%3ccircle cx='30' cy='30' r='1.5'/%3e%3c/g%3e%3c/g%3e%3c/svg%3e")`,
+          }}></div>
+        </div>
+
+        <div className="relative z-10 min-h-screen flex items-center justify-center">
+          <div className="text-center">
+            {/* Título ECOFOR */}
+            <div className="mb-8">
+              <h1 className="text-4xl font-extrabold text-gray-900 mb-2">ECOFOR MARKET</h1>
+              <p className="text-lg text-emerald-600 font-semibold">Catálogo de Productos</p>
             </div>
+
+            {/* Loading Animation */}
+            <div className="relative mb-6">
+              <div className="flex justify-center items-center space-x-2">
+                <div className="w-3 h-3 bg-emerald-500 rounded-full animate-bounce"></div>
+                <div className="w-3 h-3 bg-emerald-500 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
+                <div className="w-3 h-3 bg-emerald-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+              </div>
+            </div>
+
+            <p className="text-gray-700 text-lg font-medium">Preparando tu catálogo...</p>
+            <p className="text-gray-500 text-sm mt-2">Cargando productos y categorías</p>
           </div>
-          <p className="text-gray-600 mt-6 text-lg font-medium">Cargando catálogo...</p>
+        </div>
+      </div>
+    </HydrationBoundary>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center py-20">
+          <div className="w-32 h-32 bg-gradient-to-br from-red-50 to-red-100 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+            <AlertCircle className="h-16 w-16 text-red-500" />
+          </div>
+          <h3 className="text-3xl font-bold text-slate-800 mb-4">Error al cargar el catálogo</h3>
+          <p className="text-slate-600 mb-8 max-w-lg mx-auto text-lg">{error}</p>
+          <Button 
+            onClick={fetchCatalogData} 
+            className="px-8 py-3 text-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-lg hover:shadow-xl transition-all"
+          >
+            <Package className="w-5 h-5 mr-2" />
+            Reintentar
+          </Button>
         </div>
       </div>
     )
@@ -198,46 +443,63 @@ function CatalogoContent() {
     <div className="min-h-screen bg-gray-50">
       {/* Header Premium */}
       <header className="bg-white/95 backdrop-blur-sm shadow-lg border-b border-gray-100 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-20">
+        <div className="max-w-8xl mx-auto px-8 sm:px-12 lg:px-16">
+          <div className="flex justify-between items-center h-16 scale-90">
             <div className="flex items-center space-x-4">
-              <Link href="/dashboard">
-                <Button variant="ghost" size="sm" className="flex items-center hover:bg-emerald-50 text-emerald-700 transition-all duration-300">
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={handleNavigateToDashboard}
+                disabled={isNavigating}
+                className="flex items-center hover:bg-emerald-50 text-emerald-700 transition-all duration-300 disabled:opacity-50"
+              >
+                {isNavigating ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
                   <ArrowLeft className="h-4 w-4 mr-2" />
-                  Dashboard
-                </Button>
-              </Link>
+                )}
+                {(() => {
+                  // Si no hay sesión cargada aún, mostrar "Volver al inicio" por defecto
+                  if (session === undefined) {
+                    return isNavigating ? 'Cargando...' : 'Volver al inicio'
+                  }
+                  
+                  // Si no hay sesión o usuario no validado, mostrar "Volver al inicio"
+                  if (!session || !session.user?.validated) {
+                    return isNavigating ? 'Cargando...' : 'Volver al inicio'
+                  }
+                  
+                  // Si hay sesión válida, mostrar "Dashboard"
+                  return isNavigating ? 'Cargando...' : 'Dashboard'
+                })()}
+              </Button>
               <div className="h-6 w-px bg-gray-200" />
-              <div className="flex items-center space-x-3">
-                <div className="p-2 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl shadow-lg">
-                  <Package className="h-5 w-5 text-white" />
-                </div>
-                <span className="font-bold text-gray-900 text-lg">Catálogo de Productos</span>
+              <div className="flex items-center">
+                <span className="font-bold text-gray-900 text-base">Catálogo de Productos</span>
               </div>
             </div>
 
             <div className="absolute left-1/2 transform -translate-x-1/2">
-              <Link href="/dashboard">
+              <button onClick={handleNavigateToDashboard} disabled={isNavigating}>
                 <div className="relative group">
                   <div className="absolute -inset-2 bg-gradient-to-r from-emerald-500 to-emerald-600 rounded-xl opacity-0 group-hover:opacity-20 transition-opacity duration-300"></div>
                   <Image
                     src="/images/logo-ecofor.png"
                     alt="ECOFOR Market"
-                    width={140}
-                    height={60}
+                    width={120}
+                    height={50}
                     priority
-                    className="relative hover:opacity-90 transition-opacity"
+                    className={`relative hover:opacity-90 transition-opacity ${isNavigating ? 'opacity-50' : ''}`}
                   />
                 </div>
-              </Link>
+              </button>
             </div>
-
+            
             <div className="flex items-center space-x-4">
-              {/* Menú de Usuario */}
               {session ? (
-                <div className="relative">
+                <div className="relative" id="user-dropdown-catalogo">
                   <button
-                    onClick={() => setShowUserMenu(!showUserMenu)}
+                    onClick={toggle}
                     className="flex items-center space-x-3 hover:bg-gray-50 rounded-xl px-4 py-3 transition-all duration-300"
                   >
                     <div className="relative">
@@ -261,18 +523,10 @@ function CatalogoContent() {
                     <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform duration-300 ${showUserMenu ? 'rotate-180' : ''}`} />
                   </button>
 
-                  {/* Dropdown */}
                   {showUserMenu && (
-                    <>
-                      <div 
-                        className="fixed inset-0 z-10" 
-                        onClick={() => setShowUserMenu(false)}
-                      />
-                      
-                      <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-gray-100 py-3 z-20">
-                        {/* Header del menú */}
+                      <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-gray-100 py-3 z-20" onClick={(e) => e.stopPropagation()}>
                         <div className="px-4 py-4 border-b border-gray-100">
-                          <div className="flex items-center space-x-3">
+                <div className="flex items-center space-x-3">
                             <div className="relative">
                               <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-full flex items-center justify-center shadow-lg">
                                 <User className="h-6 w-6 text-white" />
@@ -310,32 +564,26 @@ function CatalogoContent() {
                           </div>
                         </div>
 
-                        {/* Opciones del menú */}
                         <div className="py-2">
-                          <Link href="/perfil" className="flex items-center px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors group">
+                          <Link href="/perfil" onClick={close} className="flex items-center px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors group">
                             <User className="h-4 w-4 mr-3 text-gray-400 group-hover:text-emerald-600" />
                             <span className="font-medium">Mi Perfil</span>
                           </Link>
                           
-                          <Link href="/pedidos" className="flex items-center px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors group">
+                          <Link href="/pedidos" onClick={close} className="flex items-center px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors group">
                             <FileText className="h-4 w-4 mr-3 text-gray-400 group-hover:text-emerald-600" />
                             <span className="font-medium">{session.user.type === "EMPRESA" ? "Mis Órdenes" : "Mis Pedidos"}</span>
                           </Link>
 
                           {session.user.type === "EMPRESA" && (
-                            <Link href="/cotizaciones" className="flex items-center px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors group">
+                            <Link href="/cotizaciones" onClick={close} className="flex items-center px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors group">
                               <CreditCard className="h-4 w-4 mr-3 text-gray-400 group-hover:text-emerald-600" />
                               <span className="font-medium">Cotizaciones</span>
                             </Link>
                           )}
 
-                          <Link href="/configuracion" className="flex items-center px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors group">
-                            <Settings className="h-4 w-4 mr-3 text-gray-400 group-hover:text-emerald-600" />
-                            <span className="font-medium">Configuración</span>
-                          </Link>
                         </div>
 
-                        {/* Cerrar sesión */}
                         <div className="border-t border-gray-100 pt-2">
                           <button
                             onClick={async () => {
@@ -354,16 +602,15 @@ function CatalogoContent() {
                           </button>
                         </div>
                       </div>
-                    </>
                   )}
                 </div>
               ) : (
                 <div className="flex items-center space-x-3">
-                  <Link href="/auth/login">
+                <Link href="/auth/login">
                     <Button variant="outline" size="sm" className="border-emerald-300 text-emerald-700 hover:bg-emerald-50 font-medium">
-                      Iniciar Sesión
-                    </Button>
-                  </Link>
+                    Iniciar Sesión
+                  </Button>
+                </Link>
                   <Link href="/auth/registro">
                     <Button size="sm" className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-medium shadow-lg">
                       Registrarse
@@ -372,14 +619,13 @@ function CatalogoContent() {
                 </div>
               )}
 
-              <CartIcon />
             </div>
           </div>
         </div>
       </header>
 
       {/* Mensaje de estado del carrito */}
-      {cartMessage && (
+        {cartMessage && (
         <div className="fixed top-24 right-4 z-50">
           <Alert className={`${
             cartMessage.type === 'success' 
@@ -414,15 +660,15 @@ function CatalogoContent() {
           <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent"></div>
         </div>
         
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
-          <div className="text-center">
-            <h1 className="text-5xl md:text-6xl font-black mb-6 leading-tight">
+        <div className="relative max-w-8xl mx-auto px-8 sm:px-12 lg:px-16 py-16">
+          <div className="text-center scale-90">
+            <h1 className="text-4xl md:text-5xl font-black mb-6 leading-tight">
               <span className="block text-white">Catálogo de</span>
               <span className="block bg-gradient-to-r from-emerald-300 to-emerald-200 bg-clip-text text-transparent">
                 Productos
               </span>
             </h1>
-            <p className="text-2xl text-emerald-100 mb-8 max-w-3xl mx-auto leading-relaxed">
+            <p className="text-xl text-emerald-100 mb-8 max-w-3xl mx-auto leading-relaxed">
               Encuentra los mejores productos de aseo, papelería y EPP para tu empresa o institución
             </p>
             <div className="flex items-center justify-center space-x-8 text-emerald-200">
@@ -444,8 +690,8 @@ function CatalogoContent() {
       </div>
 
       {/* Panel de Filtros */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-8 space-y-8">
+      <div className="max-w-8xl mx-auto px-8 sm:px-12 lg:px-16 py-8">
+        <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 space-y-6 scale-90">
           
           {/* Barra de búsqueda */}
           <div className="relative max-w-2xl mx-auto">
@@ -454,9 +700,9 @@ function CatalogoContent() {
               placeholder="Buscar por nombre, código, marca o descripción..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-12 pr-4 h-12 border-2 border-gray-200 focus:border-emerald-500 rounded-xl shadow-sm font-medium"
+              className="pl-12 pr-4 h-10 border-2 border-gray-200 focus:border-emerald-500 rounded-xl shadow-sm font-medium"
             />
-          </div>
+            </div>
 
           {/* Filtros y controles */}
           <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center space-y-6 lg:space-y-0">
@@ -474,7 +720,7 @@ function CatalogoContent() {
                 <Package className="h-4 w-4 mr-2" />
                 Todas <Badge variant="secondary" className="ml-2">{products.length}</Badge>
               </Button>
-              {categories.map((category) => (
+                {categories.map((category) => (
                 <Button
                   key={category.id}
                   variant={selectedCategory === category.slug ? "default" : "outline"}
@@ -491,283 +737,154 @@ function CatalogoContent() {
 
             {/* Controles */}
             <div className="flex items-center space-x-4">
-              
-              {/* Ordenamiento */}
-              <div className="relative">
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortByOption)}
-                  className="border-2 border-gray-200 rounded-xl px-4 py-2 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white font-medium shadow-sm"
-                >
-                  <option value="featured">Destacados</option>
-                  <option value="name">Nombre A-Z</option>
-                  <option value="price-low">Precio menor</option>
-                  <option value="price-high">Precio mayor</option>
-                  <option value="stock">Mayor stock</option>
-                </select>
-              </div>
+
+            {/* Ordenamiento */}
+              <div className="relative" id="category-dropdown-catalogo">
+              <button 
+                onClick={toggleCategory}
+                className="flex items-center space-x-2 px-4 py-2 rounded-xl bg-white/70 hover:bg-white/90 border border-emerald-200 hover:border-emerald-300 transition-all duration-200 shadow-lg hover:shadow-xl font-medium text-gray-900"
+              >
+                <span>
+                  {sortBy === 'featured' && 'Destacados'}
+                  {sortBy === 'name' && 'Nombre A-Z'}
+                  {sortBy === 'price-low' && 'Precio menor'}
+                  {sortBy === 'price-high' && 'Precio mayor'}
+                  {sortBy === 'stock' && 'Mayor stock'}
+                </span>
+                <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform duration-200 ${showCategoryMenu ? 'rotate-180' : ''}`} />
+              </button>
+
+              {/* Dropdown Menu */}
+              <CustomDropdown
+                isOpen={showCategoryMenu}
+                onClose={closeCategory}
+                selectedValue={sortBy}
+                onSelect={(value) => setSortBy(value as SortByOption)}
+                options={[
+                  { value: 'featured', label: 'Destacados', icon: Star },
+                  { value: 'name', label: 'Nombre A-Z', icon: Package },
+                  { value: 'price-low', label: 'Precio menor', icon: TrendingUp },
+                  { value: 'price-high', label: 'Precio mayor', icon: TrendingUp },
+                  { value: 'stock', label: 'Mayor stock', icon: Package },
+                ]}
+                title="Ordenar por"
+                buttonLabel=""
+                width="w-56"
+              />
+            </div>
 
               <div className="h-6 w-px bg-gray-200" />
 
               {/* Vista */}
               <div className="flex items-center border-2 border-gray-200 rounded-xl overflow-hidden">
-                <Button
+              <Button
                   variant={viewMode === 'grid' ? "default" : "ghost"}
-                  size="sm"
-                  onClick={() => setViewMode('grid')}
+                size="sm"
+                onClick={() => setViewMode('grid')}
                   className={`${viewMode === 'grid' 
                     ? 'bg-emerald-500 text-white' 
                     : 'hover:bg-gray-50'
                   } rounded-none border-0`}
-                >
+              >
                   <Grid className="h-4 w-4" />
-                </Button>
-                <Button
+              </Button>
+              <Button
                   variant={viewMode === 'list' ? "default" : "ghost"}
-                  size="sm"
-                  onClick={() => setViewMode('list')}
+                size="sm"
+                onClick={() => setViewMode('list')}
                   className={`${viewMode === 'list' 
                     ? 'bg-emerald-500 text-white' 
                     : 'hover:bg-gray-50'
                   } rounded-none border-0`}
-                >
+              >
                   <List className="h-4 w-4" />
-                </Button>
-              </div>
+              </Button>
+            </div>
+            </div>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Grid de Productos */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-        <div className={`grid gap-6 ${
+      {/* Notificación de Pedido Confirmado */}
+      {showOrderNotification && confirmedOrderId && (
+        <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-50 max-w-md w-full mx-4">
+          <div className="bg-white border border-emerald-200 rounded-xl shadow-xl p-6 animate-in slide-in-from-top-2 duration-300">
+            <div className="flex items-start space-x-4">
+              <div className="flex-shrink-0">
+                <div className="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center">
+                  <Check className="h-6 w-6 text-emerald-600" />
+                </div>
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-lg font-semibold text-gray-900 mb-1">
+                  ¡Pedido Confirmado!
+                </h3>
+                <p className="text-sm text-gray-600 mb-3">
+                  Tu pedido #{confirmedOrderId} ha sido registrado exitosamente.
+                </p>
+                <div className="flex space-x-3">
+                  <Button
+                    size="sm"
+                    onClick={() => router.push(`/checkout/confirmacion?orderId=${confirmedOrderId}`)}
+                    className="bg-emerald-600 hover:bg-emerald-700"
+                  >
+                    Ver Detalles
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => router.push('/mis-pedidos')}
+                  >
+                    Mis Pedidos
+                  </Button>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowOrderNotification(false)}
+                className="flex-shrink-0 text-gray-400 hover:text-gray-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Grid de Productos - Vista alejada (80% zoom) */}
+      <main className="max-w-8xl mx-auto px-8 sm:px-12 lg:px-16 pb-20">
+        <div className={`grid gap-8 ${
           viewMode === 'grid' 
             ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' 
             : 'grid-cols-1 max-w-4xl mx-auto'
         }`}>
           {filteredProducts.map((product) => {
-            const price = getPrice(product)
-            const isAdding = addingToCart === product.id
-            const wasAdded = addedProducts.has(product.id)
+            const productCardData: ProductCardProduct = {
+              id: product.id,
+              name: product.name,
+              sku: product.sku,
+              basePrice: product.basePrice,
+              wholesalePrice: product.wholesalePrice,
+              stock: product.stock,
+              unit: product.unit,
+              categoryId: product.categoryId,
+              mainImage: product.mainImage,
+              images: product.images,
+              slug: product.slug,
+              shortDescription: product.shortDescription,
+              brand: product.brand,
+              weight: product.weight,
+              dimensions: product.dimensions,
+              featured: product.featured,
+              tags: product.tags,
+              category: product.category
+            }
             
             return (
-              <Card 
+              <ProductCardWrapper 
                 key={product.id} 
-                className={`group hover:shadow-2xl transition-all duration-500 border-0 shadow-md hover:-translate-y-1 bg-white overflow-hidden relative ${
-                  viewMode === 'list' ? 'flex flex-row' : ''
-                }`}
-              >
-                {/* Efecto hover sutil */}
-                <div className="absolute inset-0 bg-gradient-to-br from-emerald-50/0 to-emerald-50/50 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-                
-                {viewMode === 'grid' ? (
-                  // Vista Grid Mejorada
-                  <>
-                    <CardHeader className="pb-3 relative z-10">
-                      {/* Header con badges */}
-                      <div className="flex justify-between items-start mb-4">
-                        <Badge variant="secondary" className="text-xs font-medium bg-gray-100 text-gray-700 border-0">
-                          {product.category.name}
-                        </Badge>
-                        <div className="flex flex-col space-y-1">
-                          {product.featured && (
-                            <Badge className="bg-gradient-to-r from-amber-400 to-orange-400 text-white text-xs font-bold shadow-sm">
-                              <Star className="h-3 w-3 mr-1 fill-current" />
-                              Destacado
-                            </Badge>
-                          )}
-                          {product.stock <= 5 && product.stock > 0 && (
-                            <Badge className="bg-gradient-to-r from-red-500 to-red-600 text-white text-xs font-bold">
-                              <AlertCircle className="h-3 w-3 mr-1" />
-                              Últimas
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-                      
-                      <CardTitle className="text-lg leading-snug line-clamp-2 group-hover:text-emerald-700 transition-colors duration-300 font-bold mb-2">
-                        {product.name}
-                      </CardTitle>
-                      <CardDescription className="line-clamp-2 text-sm text-gray-600 leading-relaxed">
-                        {product.shortDescription}
-                      </CardDescription>
-                    </CardHeader>
-                    
-                    <CardContent className="pt-0 relative z-10">
-                      <div className="space-y-4">
-                        {/* Información técnica mejorada */}
-                        <div className="bg-gray-50 rounded-xl p-4 space-y-3">
-                          <div className="flex justify-between items-center">
-                            <div>
-                              <span className="text-xs text-gray-500 font-medium block">Código</span>
-                              <span className="font-mono text-sm font-bold text-gray-900">{product.sku}</span>
-                            </div>
-                            {product.brand && (
-                              <div className="text-right">
-                                <span className="text-xs text-gray-500 font-medium block">Marca</span>
-                                <span className="text-sm font-bold text-gray-900">{product.brand}</span>
-                              </div>
-                            )}
-                          </div>
-                          
-                          {/* Stock mejorado */}
-                          {canViewPrices && (
-                            <div className="flex justify-between items-center pt-3 border-t border-gray-200">
-                              <span className="text-xs text-gray-500 font-medium">Stock disponible</span>
-                              <div className="flex items-center space-x-2">
-                                <div className={`w-2 h-2 rounded-full ${
-                                  product.stock > 10 ? "bg-green-500" : 
-                                  product.stock > 0 ? "bg-amber-500" : "bg-red-500"
-                                }`}></div>
-                                <span className={`text-sm font-bold ${
-                                  product.stock > 10 ? "text-green-600" : 
-                                  product.stock > 0 ? "text-amber-600" : "text-red-600"
-                                }`}>
-                                  {product.stock} {product.unit}
-                                </span>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                        
-                        {/* Precio premium mejorado */}
-                        {canViewPrices && price ? (
-                          <div className="bg-gradient-to-r from-emerald-50 to-emerald-100 rounded-xl p-4 border border-emerald-200">
-                            <div className="flex justify-between items-start">
-                              <div>
-                                <span className="text-xs text-emerald-700 font-medium">Precio</span>
-                                <div className="text-2xl font-black text-emerald-600 leading-tight">
-                                  {formatPrice(price)}
-                                </div>
-                                <span className="text-xs text-emerald-600">por {product.unit}</span>
-                              </div>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="bg-gray-100 rounded-xl p-4 border-2 border-dashed border-gray-300">
-                            <div className="text-center">
-                              <Eye className="h-5 w-5 mx-auto mb-2 text-gray-400" />
-                              <p className="text-xs text-gray-600 font-medium">
-                                Inicia sesión para ver precios
-                              </p>
-                            </div>
-                          </div>
-                        )}
-                        
-                        {/* Botón mejorado */}
-                        <Button 
-                          className={`w-full transition-all duration-300 h-11 font-bold rounded-xl shadow-lg ${
-                            wasAdded 
-                              ? 'bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 transform scale-[1.02]' 
-                              : canViewPrices && product.stock === 0
-                              ? 'bg-gray-400 cursor-not-allowed'
-                              : 'bg-gradient-to-r from-gray-800 to-gray-900 hover:from-emerald-500 hover:to-emerald-600 group-hover:from-emerald-500 group-hover:to-emerald-600'
-                          }`}
-                          disabled={!canViewPrices || (canViewPrices && product.stock === 0) || isAdding}
-                          onClick={() => handleAddToCart(product)}
-                        >
-                          {isAdding ? (
-                            <>
-                              <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2" />
-                              Agregando...
-                            </>
-                          ) : wasAdded ? (
-                            <>
-                              <Check className="h-4 w-4 mr-2" />
-                              Agregado al carrito
-                            </>
-                          ) : (
-                            <>
-                              <ShoppingCart className="h-4 w-4 mr-2" />
-                              {canViewPrices && product.stock === 0 ? "Producto Agotado" : 
-                               canViewPrices ? "Agregar al Carrito" : "Inicia Sesión"}
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </>
-                ) : (
-                  // Vista Lista Mejorada
-                  <div className="flex w-full p-6 relative z-10">
-                    <div className="flex-1">
-                      <div className="flex justify-between items-start mb-4">
-                        <div className="flex items-center space-x-3">
-                          <Badge variant="secondary" className="text-xs font-medium bg-gray-100 text-gray-700">
-                            {product.category.name}
-                          </Badge>
-                          {product.featured && (
-                            <Badge className="bg-gradient-to-r from-amber-400 to-orange-400 text-white text-xs font-bold">
-                              <Star className="h-3 w-3 mr-1 fill-current" />
-                              Destacado
-                            </Badge>
-                          )}
-                        </div>
-                        {canViewPrices && price && (
-                          <div className="text-right">
-                            <div className="text-3xl font-black text-emerald-600">
-                              {formatPrice(price)}
-                            </div>
-                            <div className="text-xs text-emerald-600">por {product.unit}</div>
-                          </div>
-                        )}
-                      </div>
-                      
-                      <h3 className="text-xl font-bold mb-2 text-gray-900 hover:text-emerald-700 transition-colors">
-                        {product.name}
-                      </h3>
-                      <p className="text-gray-600 mb-4 leading-relaxed text-sm">{product.shortDescription}</p>
-                      
-                      <div className="flex justify-between items-center">
-                        <div className="flex space-x-4 text-sm">
-                          <span className="bg-gray-50 px-3 py-2 rounded-lg font-medium">
-                            <span className="text-gray-500">Código:</span> <span className="font-mono font-bold">{product.sku}</span>
-                          </span>
-                          {product.brand && (
-                            <span className="bg-gray-50 px-3 py-2 rounded-lg font-medium">
-                              <span className="text-gray-500">Marca:</span> <span className="font-bold">{product.brand}</span>
-                            </span>
-                          )}
-                          {canViewPrices && (
-                            <span className={`px-3 py-2 rounded-lg font-medium ${
-                              product.stock > 10 
-                                ? "bg-green-50 text-green-700" 
-                                : product.stock > 0 
-                                ? "bg-amber-50 text-amber-700"
-                                : "bg-red-50 text-red-700"
-                            }`}>
-                              <span className="text-gray-500">Stock:</span> <span className="font-bold">{product.stock} {product.unit}</span>
-                            </span>
-                          )}
-                        </div>
-                        
-                        <Button 
-                          className={`${
-                            wasAdded 
-                              ? 'bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700' 
-                              : canViewPrices && product.stock === 0
-                              ? 'bg-gray-400 cursor-not-allowed'
-                              : 'bg-gradient-to-r from-gray-800 to-gray-900 hover:from-emerald-500 hover:to-emerald-600'
-                          } h-10 px-6 font-bold rounded-xl transition-all duration-300 shadow-lg`}
-                          disabled={!canViewPrices || (canViewPrices && product.stock === 0) || isAdding}
-                          onClick={() => handleAddToCart(product)}
-                        >
-                          {isAdding ? (
-                            <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2" />
-                          ) : wasAdded ? (
-                            <Check className="h-4 w-4 mr-2" />
-                          ) : (
-                            <ShoppingCart className="h-4 w-4 mr-2" />
-                          )}
-                          {canViewPrices && product.stock === 0 ? "Agotado" : 
-                           canViewPrices ? (wasAdded ? "Agregado" : "Agregar") : "Login"}
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </Card>
+                product={productCardData}
+                userType={session?.user?.type}
+              />
             )
           })}
         </div>
@@ -806,30 +923,10 @@ function CatalogoContent() {
         )}
       </main>
 
-      {/* Carrito Sidebar */}
-      <CartSidebar />
     </div>
   )
 }
 
-// Componente de loading para Suspense
-function CatalogoLoading() {
-  return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-      <div className="text-center">
-        <div className="relative">
-          <div className="absolute inset-0 bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-full blur opacity-75 animate-pulse"></div>
-          <div className="relative bg-white rounded-full p-6 shadow-2xl">
-            <div className="animate-spin rounded-full h-12 w-12 border-4 border-emerald-200 border-t-emerald-600 mx-auto"></div>
-          </div>
-        </div>
-        <p className="text-gray-600 mt-6 text-lg font-medium">Cargando catálogo...</p>
-      </div>
-    </div>
-  )
-}
-
-// Componente principal exportado con Suspense
 export default function CatalogoPage() {
   return (
     <Suspense fallback={<CatalogoLoading />}>

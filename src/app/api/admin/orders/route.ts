@@ -1,31 +1,25 @@
+import { prisma, executePaginatedQuery, extractPaginationFromUrl } from "@/lib"
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
-import { prisma } from "@/lib/db"
+import { withStaffAuth, withAdminAuth, AuthSession } from "@/lib/middleware/auth"
 import { OrderStatus } from "@prisma/client"
+import { OrderWhereInput } from "@/types"
 
 // ============================================
 // GET: Listar todos los pedidos
 // ============================================
 
-export async function GET(request: NextRequest) {
+async function getOrdersHandler(request: NextRequest, session: AuthSession) {
   try {
-    const session = await getServerSession(authOptions)
-    
-    // Verificar autenticación y rol
-    if (!session || (session.user.role !== 'ADMIN' && session.user.role !== 'VENDEDOR')) {
-      return NextResponse.json({ error: "No autorizado" }, { status: 403 })
-    }
-
     // Obtener parámetros de búsqueda desde URL
     const { searchParams } = new URL(request.url)
     const status = searchParams.get('status') as OrderStatus | null
     const search = searchParams.get('search')
-    const limit = parseInt(searchParams.get('limit') || '100')
-    const offset = parseInt(searchParams.get('offset') || '0')
+    
+    // Usar la función de paginación centralizada
+    const pagination = extractPaginationFromUrl(searchParams)
 
     // Construir filtros
-    const where: any = {}
+    const where: OrderWhereInput = {}
 
     if (status) {
       where.status = status
@@ -40,31 +34,34 @@ export async function GET(request: NextRequest) {
       ]
     }
 
-    // Obtener pedidos con datos relacionados
-    const orders = await prisma.order.findMany({
-      where,
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            type: true,
-            company: true
+    // Obtener pedidos con paginación centralizada
+    const ordersResult = await executePaginatedQuery(
+      (options) => prisma.order.findMany({
+        where,
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              type: true,
+              company: true
+            }
+          },
+          _count: {
+            select: {
+              items: true
+            }
           }
         },
-        _count: {
-          select: {
-            items: true
-          }
-        }
-      },
-      orderBy: {
-        createdAt: 'desc'
-      },
-      take: limit,
-      skip: offset
-    })
+        orderBy: {
+          createdAt: 'desc'
+        },
+        ...options
+      }),
+      () => prisma.order.count({ where }),
+      pagination
+    )
 
     // Calcular estadísticas por estado
     const allOrders = await prisma.order.findMany({
@@ -92,7 +89,7 @@ export async function GET(request: NextRequest) {
     })
 
     // Formatear respuesta
-    const formattedOrders = orders.map(order => ({
+    const formattedOrders = ordersResult.data.map((order) => ({
       id: order.id,
       orderNumber: order.orderNumber,
       status: order.status,
@@ -125,11 +122,7 @@ export async function GET(request: NextRequest) {
         total: allOrders.length,
         byStatus: statsByStatus
       },
-      pagination: {
-        limit,
-        offset,
-        total: await prisma.order.count({ where })
-      }
+      pagination: ordersResult.pagination
     })
 
   } catch (error) {
@@ -144,18 +137,18 @@ export async function GET(request: NextRequest) {
   }
 }
 
+// Wrapper para mantener la firma correcta de Next.js 15
+export async function GET(request: NextRequest, context: { params: Promise<Record<string, never>> }) {
+  const withMiddleware = withStaffAuth(getOrdersHandler)
+  return await withMiddleware(request)
+}
+
 // ============================================
 // POST: Crear pedido manual (admin)
 // ============================================
 
-export async function POST(request: NextRequest) {
+async function createOrderHandler(request: NextRequest, session: AuthSession) {
   try {
-    const session = await getServerSession(authOptions)
-    
-    if (!session || session.user.role !== 'ADMIN') {
-      return NextResponse.json({ error: "No autorizado" }, { status: 403 })
-    }
-
     const body = await request.json()
     const { 
       userId, 
@@ -311,3 +304,6 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+// Exportar con middleware de autenticación de admin
+export const POST = withAdminAuth(createOrderHandler)

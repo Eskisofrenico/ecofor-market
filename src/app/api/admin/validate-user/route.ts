@@ -1,19 +1,16 @@
+import { withCSRFProtection, prisma } from "@/lib"
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
-import { prisma } from "@/lib/db"
+import { withAdminAuth, AuthSession } from "@/lib/middleware/auth"
 
-export async function POST(request: NextRequest) {
+
+
+
+
+
+
+
+async function validateUserHandler(request: NextRequest, session: AuthSession) {
   try {
-    const session = await getServerSession(authOptions)
-
-    if (!session || session.user.role !== "ADMIN") {
-      return NextResponse.json(
-        { error: "No autorizado" },
-        { status: 401 }
-      )
-    }
-
     const body = await request.json()
     const { userId, approved } = body
 
@@ -56,4 +53,10 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
+}
+
+// Wrapper para mantener la firma correcta de Next.js 15
+export async function POST(request: NextRequest, context: { params: Promise<{}> }) {
+  const withAuthAndCSRF = withCSRFProtection(withAdminAuth(validateUserHandler), { requireAuth: true })
+  return await withAuthAndCSRF(request)
 }

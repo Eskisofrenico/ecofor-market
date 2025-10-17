@@ -1,12 +1,20 @@
 "use client"
 
+
+
+
+
+
+
+
+
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Badge, Input } from "@/components/ui"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
+
+import { HydrationBoundary } from "@/components/HydrationBoundary"
+
 import { 
   ArrowLeft, 
   Activity, 
@@ -146,12 +154,14 @@ export default function AdminActividadPage() {
 
   if (status === "loading" || loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-4 border-emerald-200 border-t-emerald-600 mx-auto mb-4"></div>
-          <p className="text-gray-600 font-medium">Cargando actividad de usuarios...</p>
+      <HydrationBoundary>
+        <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 flex items-center justify-center">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-16 w-16 border-4 border-emerald-200 border-t-emerald-600 mx-auto mb-4"></div>
+            <p className="text-gray-600 font-medium">Cargando actividad de usuarios...</p>
+          </div>
         </div>
-      </div>
+      </HydrationBoundary>
     )
   }
 
@@ -209,7 +219,7 @@ export default function AdminActividadPage() {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-blue-600 text-sm font-medium mb-1">Total Usuarios</p>
+                    <p className="text-blue-600 text-sm mb-1">Total Usuarios</p>
                     <p className="text-3xl font-bold text-blue-800">{totalUsers}</p>
                   </div>
                   <Users className="h-10 w-10 text-blue-600" />
@@ -221,7 +231,7 @@ export default function AdminActividadPage() {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-green-600 text-sm font-medium mb-1">Usuarios en Línea</p>
+                    <p className="text-green-600 text-sm mb-1">Usuarios en Línea</p>
                     <p className="text-3xl font-bold text-green-800">{onlineUsers}</p>
                   </div>
                   <MonitorSpeaker className="h-10 w-10 text-green-600" />
@@ -233,7 +243,7 @@ export default function AdminActividadPage() {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-emerald-600 text-sm font-medium mb-1">Usuarios Validados</p>
+                    <p className="text-emerald-600 text-sm mb-1">Usuarios Validados</p>
                     <p className="text-3xl font-bold text-emerald-800">{validatedUsers}</p>
                   </div>
                   <Shield className="h-10 w-10 text-emerald-600" />
@@ -245,7 +255,7 @@ export default function AdminActividadPage() {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-purple-600 text-sm font-medium mb-1">Sesión Promedio</p>
+                    <p className="text-purple-600 text-sm mb-1">Sesión Promedio</p>
                     <p className="text-3xl font-bold text-purple-800">{Math.round(avgSessionTime)}m</p>
                   </div>
                   <TrendingUp className="h-10 w-10 text-purple-600" />
@@ -306,7 +316,7 @@ export default function AdminActividadPage() {
                               <div className={`w-3 h-3 rounded-full ${
                                 user.isOnline ? 'bg-green-500 animate-pulse' : 'bg-gray-400'
                               }`}></div>
-                              <span className={`text-sm font-medium ${
+                              <span className={`text-sm ${
                                 user.isOnline ? 'text-green-700' : 'text-gray-600'
                               }`}>
                                 {user.isOnline ? 'En línea' : 'Desconectado'}
@@ -347,7 +357,7 @@ export default function AdminActividadPage() {
                             {user.validated && (
                               <div className="flex items-center space-x-1 bg-emerald-50 px-2 py-1 rounded-full border border-emerald-200">
                                 <Shield className="h-3 w-3 text-emerald-600" />
-                                <span className="text-xs text-emerald-700 font-medium">Validado</span>
+                                <span className="text-xs text-emerald-700">Validado</span>
                               </div>
                             )}
                           </div>
@@ -358,9 +368,9 @@ export default function AdminActividadPage() {
                         <div className="bg-blue-50 p-4 rounded-xl border border-blue-200">
                           <div className="flex items-center space-x-2 mb-1">
                             <Calendar className="h-4 w-4 text-blue-600" />
-                            <span className="text-sm font-medium text-blue-700">Última Actividad</span>
+                            <span className="text-sm text-blue-700">Última Actividad</span>
                           </div>
-                          <p className="text-sm text-blue-800 font-semibold">
+                          <p className="text-sm text-blue-800">
                             {new Date(user.lastActivity).toLocaleDateString('es-CL', {
                               day: '2-digit',
                               month: 'short',
@@ -378,11 +388,11 @@ export default function AdminActividadPage() {
                         <div className="bg-emerald-50 p-4 rounded-xl border border-emerald-200">
                           <div className="flex items-center space-x-2 mb-1">
                             <Activity className="h-4 w-4 text-emerald-600" />
-                            <span className="text-sm font-medium text-emerald-700">Estadísticas</span>
+                            <span className="text-sm text-emerald-700">Estadísticas</span>
                           </div>
                           <div className="space-y-1">
                             <p className="text-sm text-emerald-800">
-                              <span className="font-bold">{user.totalSessions}</span> sesiones
+                              <span className="font-semibold">{user.totalSessions}</span> sesiones
                             </p>
                             <p className="text-xs text-emerald-600">
                               {user.averageSessionTime} min promedio
@@ -438,22 +448,22 @@ export default function AdminActividadPage() {
                         <div className={`w-3 h-3 rounded-full ${
                           selectedUser.isOnline ? 'bg-green-400 animate-pulse' : 'bg-gray-300'
                         }`}></div>
-                        <span className="text-base font-medium">
+                        <span className="text-base">
                           {selectedUser.isOnline ? 'En línea' : 'Desconectado'}
                         </span>
                       </div>
                       <div className="h-5 w-px bg-white bg-opacity-40"></div>
-                      <span className="text-base font-medium">
+                      <span className="text-base">
                         {selectedUser.type === "EMPRESA" ? "Empresa" : "Persona Natural"}
                       </span>
                       <div className="h-5 w-px bg-white bg-opacity-40"></div>
-                      <span className="text-base font-medium">{selectedUser.role}</span>
+                      <span className="text-base">{selectedUser.role}</span>
                       {selectedUser.validated && (
                         <>
                           <div className="h-5 w-px bg-white bg-opacity-40"></div>
                           <div className="flex items-center space-x-1">
                             <Shield className="h-4 w-4" />
-                            <span className="text-base font-medium">Validado</span>
+                            <span className="text-base">Validado</span>
                           </div>
                         </>
                       )}
@@ -498,7 +508,7 @@ export default function AdminActividadPage() {
                           </div>
                           <div>
                             <p className="text-sm font-medium text-gray-500 mb-1">Email</p>
-                            <p className="text-base font-semibold text-gray-900">{userDetails.user.email}</p>
+                            <p className="text-base text-gray-900">{userDetails.user.email}</p>
                           </div>
                         </div>
                       </div>
@@ -511,7 +521,7 @@ export default function AdminActividadPage() {
                             </div>
                             <div>
                               <p className="text-sm font-medium text-gray-500 mb-1">Teléfono</p>
-                              <p className="text-base font-semibold text-gray-900">{userDetails.user.phone}</p>
+                              <p className="text-base text-gray-900">{userDetails.user.phone}</p>
                             </div>
                           </div>
                         </div>
@@ -525,7 +535,7 @@ export default function AdminActividadPage() {
                             </div>
                             <div>
                               <p className="text-sm font-medium text-gray-500 mb-1">RUT</p>
-                              <p className="text-base font-semibold text-gray-900">{userDetails.user.rut}</p>
+                              <p className="text-base text-gray-900">{userDetails.user.rut}</p>
                             </div>
                           </div>
                         </div>
@@ -538,7 +548,7 @@ export default function AdminActividadPage() {
                           </div>
                           <div>
                             <p className="text-sm font-medium text-gray-500 mb-1">Fecha de registro</p>
-                            <p className="text-base font-semibold text-gray-900">
+                            <p className="text-base text-gray-900">
                               {new Date(userDetails.user.createdAt).toLocaleDateString('es-CL', {
                                 day: '2-digit',
                                 month: 'long',
@@ -557,7 +567,7 @@ export default function AdminActividadPage() {
                             </div>
                             <div>
                               <p className="text-sm font-medium text-gray-500 mb-1">Empresa</p>
-                              <p className="text-base font-semibold text-gray-900">{userDetails.user.company}</p>
+                              <p className="text-base text-gray-900">{userDetails.user.company}</p>
                             </div>
                           </div>
                         </div>
@@ -580,7 +590,7 @@ export default function AdminActividadPage() {
                             <Users className="h-8 w-8 text-white" />
                           </div>
                           <p className="text-4xl font-black text-blue-700 mb-2">{userDetails.sessionStats.totalSessions}</p>
-                          <p className="text-sm font-semibold text-blue-600 uppercase tracking-wide">Sesiones Totales</p>
+                          <p className="text-sm text-blue-600 uppercase tracking-wide">Sesiones Totales</p>
                         </div>
                       </div>
                       
@@ -590,7 +600,7 @@ export default function AdminActividadPage() {
                             <Clock className="h-8 w-8 text-white" />
                           </div>
                           <p className="text-4xl font-black text-green-700 mb-2">{userDetails.sessionStats.averageSessionTime}</p>
-                          <p className="text-sm font-semibold text-green-600 uppercase tracking-wide">Min Promedio</p>
+                          <p className="text-sm text-green-600 uppercase tracking-wide">Min Promedio</p>
                         </div>
                       </div>
                       
@@ -600,7 +610,7 @@ export default function AdminActividadPage() {
                             <TrendingUp className="h-8 w-8 text-white" />
                           </div>
                           <p className="text-4xl font-black text-purple-700 mb-2">{userDetails.sessionStats.totalTimeToday}</p>
-                          <p className="text-sm font-semibold text-purple-600 uppercase tracking-wide">Min Hoy</p>
+                          <p className="text-sm text-purple-600 uppercase tracking-wide">Min Hoy</p>
                         </div>
                       </div>
                       
@@ -629,7 +639,7 @@ export default function AdminActividadPage() {
                               }
                             </p>
                           </div>
-                          <p className="text-sm font-semibold text-orange-600 uppercase tracking-wide">Último Login</p>
+                          <p className="text-sm text-orange-600 uppercase tracking-wide">Último Login</p>
                         </div>
                       </div>
                     </div>
@@ -651,7 +661,7 @@ export default function AdminActividadPage() {
                               <div className="w-4 h-4 bg-emerald-500 rounded-full mt-2 animate-pulse flex-shrink-0"></div>
                               <div className="flex-1">
                                 <div className="flex items-center justify-between mb-3">
-                                  <h4 className="text-lg font-semibold text-gray-900">{activity.action}</h4>
+                                  <h4 className="text-lg text-gray-900">{activity.action}</h4>
                                   <div className="bg-gray-100 px-3 py-1 rounded-full">
                                     <span className="text-xs font-medium text-gray-600">
                                       {new Date(activity.createdAt).toLocaleString('es-CL', {
@@ -674,7 +684,7 @@ export default function AdminActividadPage() {
                         <div className="w-20 h-20 bg-white rounded-2xl shadow-sm flex items-center justify-center mx-auto mb-6">
                           <Activity className="h-10 w-10 text-gray-400" />
                         </div>
-                        <h3 className="text-xl font-semibold text-gray-900 mb-3">Sin actividad reciente</h3>
+                        <h3 className="text-xl text-gray-900 mb-3">Sin actividad reciente</h3>
                         <p className="text-gray-500">Este usuario no ha registrado actividad recientemente.</p>
                       </div>
                     )}
@@ -685,7 +695,7 @@ export default function AdminActividadPage() {
                   <div className="w-20 h-20 bg-red-100 rounded-2xl flex items-center justify-center mx-auto mb-6">
                     <X className="h-10 w-10 text-red-600" />
                   </div>
-                  <h3 className="text-2xl font-semibold text-gray-900 mb-4">Error al cargar información</h3>
+                  <h3 className="text-2xl text-gray-900 mb-4">Error al cargar información</h3>
                   <p className="text-gray-500 text-lg">No se pudieron obtener los detalles del usuario. Inténtalo nuevamente.</p>
                 </div>
               )}

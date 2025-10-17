@@ -1,15 +1,23 @@
+"use client"
 // ============================================
 // COMPONENTE: DashboardHeader
 // Header del dashboard con logo y dropdown de usuario
 // ============================================
 
-"use client"
 
-import Image from "next/image"
+
+
+
+
+import { useDropdown } from "@/hooks"
 import { User, Building, Shield } from "lucide-react"
 import { UserDropdown } from "./UserDropdown"
-import { useDropdown } from "@/hooks/useDropdown"
 import { DROPDOWN_CONFIG } from "@/lib/constants/dashboard"
+import Image from "next/image"
+
+
+
+
 
 interface DashboardHeaderProps {
   userName: string
@@ -62,6 +70,8 @@ export function DashboardHeader({
                   height={60}
                   priority
                   className="hover:opacity-90 transition-opacity"
+                  style={{ width: "auto", height: "auto" }}
+                  sizes="140px"
                 />
               </div>
             </div>

@@ -1,19 +1,15 @@
-import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { prisma } from '@/lib/db'
+import { prisma } from "@/lib"
+import { NextRequest, NextResponse } from 'next/server'
+import { withStaffAuth, AuthSession } from '@/lib/middleware/auth'
 
-export async function POST(request: Request) {
+
+
+
+
+
+
+async function checkTrackingHandler(request: NextRequest, session: AuthSession) {
   try {
-    const session = await getServerSession(authOptions)
-
-    if (!session?.user || (session.user.role !== 'ADMIN' && session.user.role !== 'VENDEDOR')) {
-      return NextResponse.json(
-        { error: 'No autorizado' },
-        { status: 401 }
-      )
-    }
-
     const { trackingNumber, currentOrderId } = await request.json()
 
     if (!trackingNumber) {
@@ -48,4 +44,10 @@ export async function POST(request: Request) {
       { status: 500 }
     )
   }
+}
+
+// Wrapper para mantener la firma correcta de Next.js 15
+export async function POST(request: NextRequest, context: { params: Promise<Record<string, never>> }) {
+  const withMiddleware = withStaffAuth(checkTrackingHandler)
+  return await withMiddleware(request)
 }

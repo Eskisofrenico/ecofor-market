@@ -1,11 +1,9 @@
 "use client"
 
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Badge } from "@/components/ui"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { User, Building, Check, X, Eye, Calendar, Mail, Phone, MapPin, Briefcase, Shield, Clock, Users, CheckCircle, ArrowLeft } from "lucide-react"
 import Image from "next/image"
 
@@ -33,8 +31,6 @@ interface UserDetailModalProps {
 }
 
 function UserDetailModal({ user, isOpen, onClose, onApprove, onReject, isProcessing }: UserDetailModalProps) {
-  if (!isOpen) return null
-
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('es-CL', {
       year: 'numeric',
@@ -47,11 +43,15 @@ function UserDetailModal({ user, isOpen, onClose, onApprove, onReject, isProcess
 
   // Bloquear scroll cuando el modal esté abierto
   useEffect(() => {
+    if (!isOpen) return
+    
     document.body.style.overflow = 'hidden'
     return () => {
       document.body.style.overflow = 'unset'
     }
-  }, [])
+  }, [isOpen])
+
+  if (!isOpen) return null
 
   return (
     <div className="fixed inset-0 bg-white bg-opacity-80 backdrop-blur-md flex items-center justify-center z-50 p-4">

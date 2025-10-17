@@ -1,11 +1,13 @@
 'use client'
-
+import { Button, Card, CardContent, CardHeader, CardTitle, Badge } from "@/components/ui"
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { Check, Package, Truck, Clock, ArrowLeft, MapPin, FileText, Phone, Mail, AlertCircle } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import Image from 'next/image'
+
+
+
+import { HydrationBoundary } from "@/components/HydrationBoundary"
 
 interface OrderItem {
   id: string
@@ -27,7 +29,7 @@ interface OrderDetails {
   type: string
   total: number
   createdAt: string
-  shippingMethod: string
+  shippingMethod: 'RETIRO_TIENDA' | 'DESPACHO_GRATIS'
   estimatedDate?: string
   items: OrderItem[]
 }
@@ -42,6 +44,7 @@ function OrderConfirmationContent() {
   const router = useRouter()
   
   const orderId = searchParams.get('orderId')
+  const orderNumber = searchParams.get('orderNumber')
 
   useEffect(() => {
     if (!orderId) {
@@ -92,14 +95,15 @@ function OrderConfirmationContent() {
     return texts[status as keyof typeof texts] || status
   }
 
-  const getShippingMethodText = (method: string) => {
-    const methods = {
-      'RETIRO_TIENDA': 'Retiro en tienda',
-      'DESPACHO_GRATIS': 'Despacho gratuito', 
-      'RUTA_PROGRAMADA': 'Ruta programada',
-      'COURIER': 'Envío por courier'
+  const getShippingMethodText = (method: string, subtotal: number = 0) => {
+    if (method === 'RETIRO_TIENDA') return 'Retiro en tienda'
+    
+    // Para DESPACHO_GRATIS, verificar si realmente es gratis
+    if (method === 'DESPACHO_GRATIS') {
+      return subtotal >= 35000 ? 'Despacho gratuito' : 'Despacho'
     }
-    return methods[method as keyof typeof methods] || method
+    
+    return method
   }
 
   const calculateTotals = () => {
@@ -108,10 +112,9 @@ function OrderConfirmationContent() {
     const subtotal = order.items.reduce((sum, item) => sum + Number(item.subtotal || 0), 0)
     let shipping = 0
     
+    // Solo calcular costo de envío para despacho (no para retiro en tienda)
     if (order.shippingMethod === 'DESPACHO_GRATIS' && subtotal < 35000) {
       shipping = 5000
-    } else if (order.shippingMethod === 'COURIER') {
-      shipping = 8000
     }
     
     return {
@@ -156,12 +159,14 @@ function OrderConfirmationContent() {
 
   if (loading) {
     return (
+    <HydrationBoundary>
       <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-16 w-16 border-4 border-emerald-200 border-t-emerald-600 mx-auto mb-4"></div>
           <p className="text-gray-600 font-medium">Cargando detalles del pedido...</p>
         </div>
       </div>
+    </HydrationBoundary>
     )
   }
 
@@ -190,174 +195,169 @@ function OrderConfirmationContent() {
   const totals = calculateTotals()
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 py-16">
-      <div className="max-w-4xl mx-auto px-4">
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 py-12">
+      <div className="max-w-7xl mx-auto px-6">
         
         {/* Header de Confirmación */}
         <div className="text-center mb-16">
-          <div className="w-28 h-28 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-full flex items-center justify-center shadow-2xl mx-auto mb-8">
-            <Check className="h-14 w-14 text-white" />
-          </div>
-          <h1 className="text-5xl font-black text-gray-900 mb-6">
+          <h1 className="text-4xl font-bold text-gray-900 mb-6">
             Pedido Confirmado
           </h1>
-          <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+          <p className="text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
             Tu pedido ha sido recibido exitosamente y está siendo procesado
           </p>
         </div>
 
-        {/* Card Principal */}
-        <Card className="border-0 shadow-2xl bg-white mb-12">
+        {/* Layout Principal - Horizontal en desktop, vertical en móvil */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-12">
           
-          {/* Header del Pedido */}
-          <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 p-8 text-white rounded-t-lg">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-2xl font-bold mb-2">Pedido #{order.orderNumber}</h2>
-                <p className="text-emerald-100">
-                  {new Date(order.createdAt).toLocaleDateString('es-CL', {
-                    day: '2-digit',
-                    month: 'long', 
-                    year: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit'
-                  })}
-                </p>
-              </div>
-              <Badge className={`${getStatusColor(order.status)} text-sm px-4 py-2`}>
-                {getStatusText(order.status)}
-              </Badge>
-            </div>
-          </div>
-
-          <CardContent className="p-8">
+          {/* Card Principal - Información del Pedido */}
+          <Card className="border-0 shadow-xl bg-white">
             
-            {/* Información del Pedido */}
-            <div className="grid md:grid-cols-3 gap-6 mb-12">
-              <div className="bg-gray-50 p-6 rounded-xl">
-                <div className="flex items-center mb-3">
-                  <FileText className="h-5 w-5 text-gray-600 mr-2" />
-                  <span className="font-semibold text-gray-800">Tipo</span>
-                </div>
-                <p className="text-lg font-bold text-gray-900">
-                  {order.type === 'COMPRA' ? 'Compra' : 'Cotización'}
-                </p>
-              </div>
-
-              <div className="bg-gray-50 p-6 rounded-xl">
-                <div className="flex items-center mb-3">
-                  <Truck className="h-5 w-5 text-gray-600 mr-2" />
-                  <span className="font-semibold text-gray-800">Envío</span>
-                </div>
-                <p className="text-lg font-bold text-gray-900">
-                  {getShippingMethodText(order.shippingMethod)}
-                </p>
-              </div>
-
-              {order.estimatedDate && (
-                <div className="bg-blue-50 p-6 rounded-xl">
-                  <div className="flex items-center mb-3">
-                    <Clock className="h-5 w-5 text-blue-600 mr-2" />
-                    <span className="font-semibold text-blue-800">Fecha Estimada</span>
-                  </div>
-                  <p className="text-lg font-bold text-blue-900">
-                    {new Date(order.estimatedDate).toLocaleDateString('es-CL')}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Información de Entrega */}
-            <div className="bg-blue-50 p-6 rounded-xl mb-12 border border-blue-200">
-              <div className="flex items-start">
-                <MapPin className="h-6 w-6 text-blue-600 mr-4 mt-1" />
+            {/* Header del Pedido */}
+            <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 p-6 text-white rounded-t-lg">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-bold text-blue-900 text-lg mb-2">Información de Entrega</h3>
-                  <p className="text-blue-800">
-                    {order.shippingMethod === 'RETIRO_TIENDA' 
-                      ? 'Tu pedido estará listo para retiro en nuestra tienda. Te notificaremos cuando esté disponible.'
-                      : 'Recibirás notificaciones por correo y SMS con el seguimiento de tu envío.'
-                    }
+                  <h2 className="text-xl font-bold mb-1">Pedido #{order.orderNumber}</h2>
+                  <p className="text-emerald-100 text-sm">
+                    {new Date(order.createdAt).toLocaleDateString('es-CL', {
+                      day: '2-digit',
+                      month: 'long', 
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}
                   </p>
                 </div>
+                <Badge className={`${getStatusColor(order.status)} text-xs px-3 py-1`}>
+                  {getStatusText(order.status)}
+                </Badge>
               </div>
             </div>
 
-            {/* Productos */}
-            <div className="mb-12">
-              <h3 className="text-2xl font-bold text-gray-900 mb-8 flex items-center">
-                <Package className="h-6 w-6 text-emerald-600 mr-3" />
-                Productos Pedidos
-                <Badge variant="secondary" className="ml-3">
-                  {order.items.length} {order.items.length === 1 ? 'producto' : 'productos'}
-                </Badge>
-              </h3>
+            <CardContent className="p-8">
               
-              <div className="space-y-4">
-                {order.items.map((item) => (
-                  <div key={item.id} className="flex items-center p-6 bg-gray-50 rounded-xl">
-                    <div className="w-20 h-20 bg-white rounded-lg flex items-center justify-center shadow-sm mr-6">
-                      {item.product.mainImage ? (
-                        <img 
-                          src={item.product.mainImage} 
-                          alt={item.productName}
-                          className="w-16 h-16 object-cover rounded-lg"
-                        />
-                      ) : (
-                        <Package className="h-10 w-10 text-gray-400" />
-                      )}
-                    </div>
-                    
-                    <div className="flex-1">
-                      <h4 className="font-bold text-gray-900 text-lg mb-2">{item.productName}</h4>
-                      <p className="text-sm text-gray-600 font-mono bg-white px-3 py-1 rounded border inline-block">
-                        {item.productSku}
-                      </p>
-                    </div>
-                    
-                    <div className="flex items-center space-x-8 text-right">
-                      <div>
-                        <p className="text-sm text-gray-500 mb-1">Cantidad</p>
-                        <p className="font-bold text-xl text-gray-900">{item.quantity}</p>
-                      </div>
-                      <div>
-                        <p className="text-sm text-gray-500 mb-1">Precio Unit.</p>
-                        <p className="font-semibold text-gray-900">${item.unitPrice.toLocaleString()}</p>
-                      </div>
-                      <div className="min-w-[120px]">
-                        <p className="text-sm text-gray-500 mb-1">Subtotal</p>
-                        <p className="font-black text-2xl text-emerald-600">${item.subtotal.toLocaleString()}</p>
-                      </div>
-                    </div>
+              {/* Información del Pedido */}
+              <div className="grid grid-cols-2 gap-6 mb-10">
+                <div className="bg-gray-50 p-4 rounded-lg">
+                  <div className="flex items-center mb-2">
+                    <FileText className="h-4 w-4 text-gray-600 mr-2" />
+                    <span className="font-medium text-gray-800 text-sm">Tipo</span>
                   </div>
-                ))}
+                  <p className="text-base font-bold text-gray-900">
+                    {order.type === 'COMPRA' ? 'Compra' : 'Cotización'}
+                  </p>
+                </div>
+
+                <div className="bg-gray-50 p-4 rounded-lg">
+                  <div className="flex items-center mb-2">
+                    <Truck className="h-4 w-4 text-gray-600 mr-2" />
+                    <span className="font-medium text-gray-800 text-sm">Envío</span>
+                  </div>
+                  <p className="text-base font-bold text-gray-900">
+                    {getShippingMethodText(order.shippingMethod, totals.subtotal)}
+                  </p>
+                </div>
               </div>
-            </div>
+
+              {/* Información de Entrega */}
+              <div className="bg-blue-50 p-6 rounded-lg border border-blue-200">
+                <div className="flex items-start">
+                  <MapPin className="h-5 w-5 text-blue-600 mr-3 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <h3 className="font-bold text-blue-900 text-base mb-1">Información de Entrega</h3>
+                    <p className="text-blue-800 text-sm">
+                      {order.shippingMethod === 'RETIRO_TIENDA' 
+                        ? 'Tu pedido estará listo para retiro en nuestra tienda. Te notificaremos cuando esté disponible.'
+                        : 'Recibirás notificaciones por correo y SMS con el seguimiento de tu envío.'
+                      }
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Segunda Columna - Productos y Resumen */}
+          <div className="space-y-8">
+            
+            {/* Productos */}
+            <Card className="border-0 shadow-xl bg-white">
+              <CardHeader className="bg-white pb-6">
+                <CardTitle className="flex items-center space-x-2 text-xl">
+                  <Package className="h-6 w-6 text-emerald-600" />
+                  <span>Productos Pedidos</span>
+                  <Badge variant="secondary" className="ml-2 text-xs">
+                    {order.items.length} {order.items.length === 1 ? 'producto' : 'productos'}
+                  </Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0 px-6 pb-6">
+                <div className="space-y-3 max-h-80 overflow-y-auto">
+                  {order.items.map((item) => (
+                    <div key={item.id} className="flex items-center p-4 bg-gray-50 rounded-lg">
+                      <div className="w-16 h-16 bg-white rounded-lg flex items-center justify-center shadow-sm mr-4 overflow-hidden flex-shrink-0">
+                        {item.product.mainImage ? (
+                          <Image
+                            src={item.product.mainImage}
+                            alt={item.productName}
+                            width={64}
+                            height={64}
+                            className="w-full h-full object-cover rounded-lg"
+                          />
+                        ) : (
+                          <Package className="h-8 w-8 text-gray-400" />
+                        )}
+                      </div>
+                      
+                      <div className="flex-1 min-w-0">
+                        <h4 className="font-bold text-gray-900 text-sm mb-1 leading-tight">{item.productName}</h4>
+                        <p className="text-xs text-gray-600 font-mono bg-white px-2 py-1 rounded border inline-block">
+                          {item.productSku}
+                        </p>
+                      </div>
+                      
+                      <div className="text-right flex-shrink-0">
+                        <p className="text-xs text-gray-500 mb-1">Cantidad</p>
+                        <p className="font-bold text-lg text-gray-900">{item.quantity}</p>
+                        <p className="text-xs text-gray-500 mt-1">${item.unitPrice.toLocaleString()}</p>
+                        <p className="font-bold text-emerald-600 text-sm">${item.subtotal.toLocaleString()}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
 
             {/* Resumen de Totales */}
-            <div className="bg-gradient-to-r from-emerald-50 to-emerald-100 p-8 rounded-xl border-2 border-emerald-200 mb-8">
-              <div className="space-y-4">
-                <div className="flex justify-between items-center">
-                  <span className="text-lg text-emerald-800">Subtotal productos:</span>
-                  <span className="text-lg font-semibold text-emerald-900">${totals.subtotal.toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-lg text-emerald-800">Envío:</span>
-                  <span className="text-lg font-semibold text-emerald-900">
-                    {totals.shipping === 0 ? 'Gratis' : `$${totals.shipping.toLocaleString()}`}
-                  </span>
-                </div>
-                <div className="border-t border-emerald-300 pt-4">
+            <Card className="border-0 shadow-xl bg-white">
+              <CardHeader className="bg-white pb-6">
+                <CardTitle className="text-xl text-emerald-600">Resumen de Totales</CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0 px-6 pb-6">
+                <div className="space-y-3">
                   <div className="flex justify-between items-center">
-                    <span className="text-2xl font-bold text-emerald-900">Total Final:</span>
-                    <span className="text-3xl font-black text-emerald-600">${totals.total.toLocaleString()}</span>
+                    <span className="text-sm text-gray-600">Subtotal productos:</span>
+                    <span className="text-sm font-semibold text-gray-900">${totals.subtotal.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-gray-600">Envío:</span>
+                    <span className="text-sm font-semibold text-gray-900">
+                      {totals.shipping === 0 ? 'Gratis' : `$${totals.shipping.toLocaleString()}`}
+                    </span>
+                  </div>
+                  <div className="border-t border-gray-200 pt-3">
+                    <div className="flex justify-between items-center">
+                      <span className="text-lg font-bold text-emerald-900">Total Final:</span>
+                      <span className="text-xl font-black text-emerald-600">${totals.total.toLocaleString()}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </div>
+              </CardContent>
+            </Card>
 
             {/* Condiciones */}
-            <div className="bg-amber-50 border border-amber-200 p-4 rounded-lg text-center text-sm">
+            <div className="bg-amber-50 border border-amber-200 p-4 rounded-lg text-center text-xs">
               <p className="text-amber-800">
                 <strong>Condiciones de Pago:</strong> {' '}
                 {order.type === 'COMPRA' 
@@ -366,11 +366,11 @@ function OrderConfirmationContent() {
                 }
               </p>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
         {/* Botones */}
-        <div className="flex flex-wrap gap-3 justify-center mb-8">
+        <div className="flex flex-wrap gap-4 justify-center mt-16">
           <Button
             variant="outline"
             onClick={() => router.push('/dashboard')}
@@ -452,21 +452,23 @@ function OrderConfirmationContent() {
         )}
 
         {/* Footer */}
-        <Card>
-          <CardContent className="p-6 text-center">
-            <h3 className="font-bold mb-3">¿Necesitas Ayuda?</h3>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center items-center text-gray-600">
-              <div className="flex items-center">
-                <Phone className="h-4 w-4 mr-2 text-emerald-600" />
-                <span>+56 9 1234 5678</span>
+        <div className="mt-20">
+          <Card className="border-0 shadow-lg">
+            <CardContent className="p-8 text-center">
+              <h3 className="font-bold mb-6 text-xl">¿Necesitas Ayuda?</h3>
+              <div className="flex flex-col sm:flex-row gap-6 justify-center items-center text-gray-600">
+                <div className="flex items-center">
+                  <Phone className="h-5 w-5 mr-3 text-emerald-600" />
+                  <span className="text-base font-medium">+56 9 1234 5678</span>
+                </div>
+                <div className="flex items-center">
+                  <Mail className="h-5 w-5 mr-3 text-emerald-600" />
+                  <span className="text-base font-medium">soporte@ecofor.cl</span>
+                </div>
               </div>
-              <div className="flex items-center">
-                <Mail className="h-4 w-4 mr-2 text-emerald-600" />
-                <span>soporte@ecofor.cl</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   )

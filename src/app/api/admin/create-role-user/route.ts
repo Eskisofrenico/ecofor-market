@@ -1,10 +1,18 @@
+
+
+
+
+
+
+
+
+import { authOptions, prisma, createRoleUserSchema } from "@/lib"
 import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
-import { prisma } from "@/lib/db"
-import bcrypt from "bcryptjs"
-import { createRoleUserSchema } from "@/lib/validations"
 import { z } from "zod"
+import bcrypt from "bcryptjs"
+
+
 
 export async function POST(request: NextRequest) {
   try {

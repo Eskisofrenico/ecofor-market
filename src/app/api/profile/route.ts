@@ -1,9 +1,18 @@
+
+
+
+
+
+
+import { prisma, updateProfileSchema, withCSRFProtection } from "@/lib"
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
-import { prisma } from "@/lib/db"
-import bcrypt from "bcryptjs"
 import { z } from "zod"
+import { withBasicAuth, AuthSession } from "@/lib/middleware/auth"
+import bcrypt from "bcryptjs"
+
+
+
+
 
 // Interface para datos de actualización del usuario
 interface UserUpdateData {
@@ -17,46 +26,11 @@ interface UserUpdateData {
   updatedAt: Date
 }
 
-// Schema para validar datos de actualización del perfil
-const updateProfileSchema = z.object({
-  name: z.string().min(2, "Nombre debe tener al menos 2 caracteres").optional(),
-  phone: z.string().min(9, "Teléfono debe tener al menos 9 caracteres").optional(),
-  
-  // Campos específicos para empresas
-  company: z.string().optional(),
-  businessType: z.string().optional(),
-  billingAddress: z.string().optional(),
-  shippingAddress: z.string().optional(),
-  
-  // Cambio de contraseña (opcional)
-  currentPassword: z.string().optional(),
-  newPassword: z.string().min(6, "Nueva contraseña debe tener al menos 6 caracteres").optional(),
-  confirmPassword: z.string().optional()
-}).refine((data) => {
-  // Si se proporciona nueva contraseña, debe coincidir con confirmación
-  if (data.newPassword && data.newPassword !== data.confirmPassword) {
-    return false
-  }
-  // Si se proporciona nueva contraseña, debe haber contraseña actual
-  if (data.newPassword && !data.currentPassword) {
-    return false
-  }
-  return true
-}, {
-  message: "Las contraseñas no coinciden o falta la contraseña actual"
-})
+// El esquema de validación ahora se importa desde @/lib/validations
 
 // GET - Obtener datos del perfil
-export async function GET(request: NextRequest) {
+async function getProfileHandler(request: NextRequest, session: AuthSession) {
   try {
-    const session = await getServerSession(authOptions)
-
-    if (!session || !session.user) {
-      return NextResponse.json(
-        { error: "No autorizado" },
-        { status: 401 }
-      )
-    }
 
     // Obtener datos completos del usuario de la base de datos
     const user = await prisma.user.findUnique({
@@ -102,17 +76,12 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// PUT - Actualizar datos del perfil
-export async function PUT(request: NextRequest) {
-  try {
-    const session = await getServerSession(authOptions)
+// Exportar con middleware de autenticación básica
+export const GET = withBasicAuth(getProfileHandler)
 
-    if (!session || !session.user) {
-      return NextResponse.json(
-        { error: "No autorizado" },
-        { status: 401 }
-      )
-    }
+// PUT - Actualizar datos del perfil
+async function updateProfileHandler(request: NextRequest, session: AuthSession) {
+  try {
 
     const body = await request.json()
     
@@ -236,17 +205,15 @@ export async function PUT(request: NextRequest) {
   }
 }
 
-// PATCH - Para actualizaciones parciales específicas (futuro uso)
-export async function PATCH(request: NextRequest) {
-  try {
-    const session = await getServerSession(authOptions)
+// Wrapper para mantener la firma correcta de Next.js 15
+export async function PUT(request: NextRequest, context: { params: Promise<{}> }) {
+  const withMiddleware = withCSRFProtection(withBasicAuth(updateProfileHandler), { requireAuth: true })
+  return await withMiddleware(request)
+}
 
-    if (!session || !session.user) {
-      return NextResponse.json(
-        { error: "No autorizado" },
-        { status: 401 }
-      )
-    }
+// PATCH - Para actualizaciones parciales específicas (futuro uso)
+async function patchProfileHandler(request: NextRequest, session: AuthSession) {
+  try {
 
     // Este endpoint puede usarse para actualizaciones muy específicas
     // como cambiar solo la foto de perfil, preferencias de notificación, etc.
@@ -263,3 +230,6 @@ export async function PATCH(request: NextRequest) {
     )
   }
 }
+
+// Exportar con middleware de autenticación básica
+export const PATCH = withBasicAuth(patchProfileHandler)

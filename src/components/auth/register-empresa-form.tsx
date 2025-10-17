@@ -1,16 +1,35 @@
 "use client"
-
-import { useState } from "react"
+import { Button, Input, Label, Card, CardContent, CardDescription, CardHeader, CardTitle, Alert, AlertDescription } from "@/components/ui"
+import { registerEmpresaSchema, type RegisterEmpresaData } from "@/lib"
+import { useCSRF } from "@/hooks"
+import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { registerEmpresaSchema, type RegisterEmpresaData } from "@/lib/validations"
 import { Building2, User, Mail, Phone, MapPin, Lock, FileText, ArrowLeft } from "lucide-react"
+import { useScrollOptimization, useFastScrollDetection } from "@/hooks/useScrollOptimization"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 interface RegisterEmpresaFormProps {
   onBack: () => void
@@ -19,7 +38,38 @@ interface RegisterEmpresaFormProps {
 export function RegisterEmpresaForm({ onBack }: RegisterEmpresaFormProps) {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
+  const [isScrolling, setIsScrolling] = useState(false)
+  const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const router = useRouter()
+  const { token: csrfToken, isLoading: csrfLoading, error: csrfError } = useCSRF()
+
+  // Aplicar optimizaciones de scroll
+  useScrollOptimization()
+  useFastScrollDetection()
+
+  // Detectar scroll activo para optimizar rendering
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolling(true)
+      
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current)
+      }
+      
+      scrollTimeoutRef.current = setTimeout(() => {
+        setIsScrolling(false)
+      }, 150)
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    
+    return () => {
+      window.removeEventListener('scroll', handleScroll)
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current)
+      }
+    }
+  }, [])
 
   const {
     register,
@@ -30,13 +80,21 @@ export function RegisterEmpresaForm({ onBack }: RegisterEmpresaFormProps) {
   })
 
   const onSubmit = async (data: RegisterEmpresaData) => {
+    if (!csrfToken) {
+      setError("Error de seguridad. Recarga la página e intenta de nuevo.")
+      return
+    }
+
     setIsLoading(true)
     setError("")
 
     try {
       const response = await fetch("/api/auth/register", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken
+        },
         body: JSON.stringify({ ...data, type: "EMPRESA" })
       })
 
@@ -54,20 +112,20 @@ export function RegisterEmpresaForm({ onBack }: RegisterEmpresaFormProps) {
   }
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="max-w-4xl mx-auto scroll-optimized">
       {/* Header con botón volver */}
       <div className="mb-8">
         <Button 
           variant="ghost" 
           onClick={onBack}
-          className="text-gray-600 hover:text-emerald-700 hover:bg-emerald-50 mb-6"
+          className="text-gray-600 hover:text-emerald-700 hover:bg-emerald-50 mb-6 gpu-accelerated"
         >
           <ArrowLeft className="h-4 w-4 mr-2" />
           Volver a selección de tipo
         </Button>
         
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-emerald-600 to-teal-600 rounded-2xl shadow-xl mb-4">
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-emerald-600 to-teal-600 rounded-2xl shadow-optimized mb-4 animation-optimized">
             <Building2 className="w-8 h-8 text-white" />
           </div>
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Registro Empresa</h1>
@@ -75,7 +133,7 @@ export function RegisterEmpresaForm({ onBack }: RegisterEmpresaFormProps) {
         </div>
       </div>
 
-      <Card className="backdrop-blur-sm bg-white/80 border-0 shadow-2xl">
+      <Card className={`backdrop-blur-optimized bg-white/80 border-0 shadow-optimized transition-all duration-300 ${isScrolling ? 'shadow-lg' : 'shadow-2xl'}`}>
         <CardHeader className="text-center pb-6">
           <CardTitle className="text-2xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
             Información Empresarial
@@ -110,7 +168,7 @@ export function RegisterEmpresaForm({ onBack }: RegisterEmpresaFormProps) {
                     <Input
                       id="company"
                       placeholder="EMPRESA EJEMPLO LTDA"
-                      className="pl-10 h-12 border-gray-200 focus:border-emerald-500 focus:ring-emerald-500 bg-white/70"
+                      className="pl-10 h-12 border-gray-200 focus:border-emerald-500 focus:ring-emerald-500 bg-white/70 gpu-accelerated"
                       {...register("company")}
                     />
                   </div>
@@ -135,7 +193,7 @@ export function RegisterEmpresaForm({ onBack }: RegisterEmpresaFormProps) {
                     <Input
                       id="rut"
                       placeholder="76123456-7"
-                      className="pl-10 h-12 border-gray-200 focus:border-emerald-500 focus:ring-emerald-500 bg-white/70"
+                      className="pl-10 h-12 border-gray-200 focus:border-emerald-500 focus:ring-emerald-500 bg-white/70 gpu-accelerated"
                       {...register("rut")}
                     />
                   </div>
@@ -193,7 +251,7 @@ export function RegisterEmpresaForm({ onBack }: RegisterEmpresaFormProps) {
                     <Input
                       id="name"
                       placeholder="María González"
-                      className="pl-10 h-12 border-gray-200 focus:border-emerald-500 focus:ring-emerald-500 bg-white/70"
+                      className="pl-10 h-12 border-gray-200 focus:border-emerald-500 focus:ring-emerald-500 bg-white/70 gpu-accelerated"
                       {...register("name")}
                     />
                   </div>
@@ -219,7 +277,7 @@ export function RegisterEmpresaForm({ onBack }: RegisterEmpresaFormProps) {
                       id="email"
                       type="email"
                       placeholder="contacto@empresa.cl"
-                      className="pl-10 h-12 border-gray-200 focus:border-emerald-500 focus:ring-emerald-500 bg-white/70"
+                      className="pl-10 h-12 border-gray-200 focus:border-emerald-500 focus:ring-emerald-500 bg-white/70 gpu-accelerated"
                       {...register("email")}
                     />
                   </div>
@@ -275,7 +333,7 @@ export function RegisterEmpresaForm({ onBack }: RegisterEmpresaFormProps) {
                     <Input
                       id="billingAddress"
                       placeholder="Av. Principal 123, Concepción"
-                      className="pl-10 h-12 border-gray-200 focus:border-emerald-500 focus:ring-emerald-500 bg-white/70"
+                      className="pl-10 h-12 border-gray-200 focus:border-emerald-500 focus:ring-emerald-500 bg-white/70 gpu-accelerated"
                       {...register("billingAddress")}
                     />
                   </div>
@@ -302,7 +360,7 @@ export function RegisterEmpresaForm({ onBack }: RegisterEmpresaFormProps) {
                     <Input
                       id="shippingAddress"
                       placeholder="Av. Secundaria 456, Talcahuano"
-                      className="pl-10 h-12 border-gray-200 focus:border-emerald-500 focus:ring-emerald-500 bg-white/70"
+                      className="pl-10 h-12 border-gray-200 focus:border-emerald-500 focus:ring-emerald-500 bg-white/70 gpu-accelerated"
                       {...register("shippingAddress")}
                     />
                   </div>
@@ -360,7 +418,7 @@ export function RegisterEmpresaForm({ onBack }: RegisterEmpresaFormProps) {
                 </Button>
                 <Button 
                   type="submit" 
-                  className="flex-1 h-12 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold shadow-lg transform transition-all duration-200 hover:scale-[1.02] disabled:hover:scale-100" 
+                  className="flex-1 h-12 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold shadow-optimized transform transition-all duration-200 hover:scale-[1.02] disabled:hover:scale-100 animation-optimized" 
                   disabled={isLoading}
                 >
                   {isLoading ? (

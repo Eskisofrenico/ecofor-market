@@ -1,19 +1,30 @@
 "use client"
 
+
+
+
+
+
+
+
+
+
+
+
+
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Badge, Input, Label, Alert, AlertDescription } from "@/components/ui"
+import { createRoleUserSchema, CreateRoleUserData } from "@/lib"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { User, Shield, UserCheck, ArrowLeft, Plus, Trash2, AlertTriangle, Building, Users, UserPlus, Settings } from "lucide-react"
 import Image from "next/image"
-import { createRoleUserSchema, CreateRoleUserData } from "@/lib/validations"
+
+
+
+import { HydrationBoundary } from "@/components/HydrationBoundary"
 
 interface RoleUser {
   id: string
@@ -157,12 +168,14 @@ export default function AdminRolesPage() {
 
   if (status === "loading" || loading) {
     return (
+    <HydrationBoundary>
       <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-16 w-16 border-4 border-emerald-200 border-t-emerald-600 mx-auto mb-4"></div>
           <p className="text-gray-600 font-medium">Cargando gestión de roles...</p>
         </div>
       </div>
+    </HydrationBoundary>
     )
   }
 

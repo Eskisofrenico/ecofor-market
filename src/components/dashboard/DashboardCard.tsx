@@ -1,16 +1,20 @@
+"use client"
 // ============================================
 // COMPONENTE: DashboardCard
 // Componente reutilizable para tarjetas del dashboard
 // ============================================
 
-"use client"
+
+
+
+
+
+
 
 import { useRouter } from "next/navigation"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Badge } from "@/components/ui"
 import { ArrowRight } from "lucide-react"
-import type { DashboardCard as DashboardCardType } from "@/lib/config/dashboardCards"
+import type { DashboardCard as DashboardCardType } from "@/lib"
 
 interface DashboardCardProps {
   card: DashboardCardType
@@ -69,8 +73,21 @@ export function DashboardCard({ card, disabled = false, onClick }: DashboardCard
           {card.metadata && (
             <div className="flex items-center justify-between text-sm text-gray-600">
               <span>{card.metadata.label}</span>
-              <Badge variant="secondary" className={`${card.metadata.valueBgColor} ${card.metadata.valueTextColor}`}>
-                {card.metadata.value}
+              <Badge 
+                variant="secondary" 
+                className={`${card.metadata.valueBgColor} ${card.metadata.valueTextColor} ${
+                  card.metadata.value === '...' ? 'animate-pulse' : ''
+                }`}
+              >
+                {card.metadata.value === '...' ? (
+                  <div className="flex items-center space-x-1">
+                    <div className="w-2 h-2 bg-current rounded-full animate-bounce"></div>
+                    <div className="w-2 h-2 bg-current rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
+                    <div className="w-2 h-2 bg-current rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+                  </div>
+                ) : (
+                  card.metadata.value
+                )}
               </Badge>
             </div>
           )}

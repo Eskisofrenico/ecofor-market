@@ -29,6 +29,10 @@ model User {
   validatedAt     DateTime?
   validatedBy     String?     // ID admin que validó
   
+  // Soft delete y versioning
+  deletedAt       DateTime?
+  version         Int         @default(1)
+  
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
   
@@ -41,6 +45,19 @@ model User {
   
   // RELACIÓN: Carrito del usuario
   cart            Cart?
+  
+  // Índices simples
+  @@index([type])
+  @@index([role])
+  @@index([validated])
+  @@index([createdAt])
+  @@index([deletedAt])
+  
+  // Índices compuestos para queries frecuentes
+  @@index([type, role])                    // Filtros combinados por tipo y rol
+  @@index([validated, type])               // Usuarios validados por tipo
+  @@index([role, deletedAt])               // Usuarios activos por rol
+  @@index([createdAt, type])               // Usuarios por fecha y tipo
   
   @@map("users")
 }
@@ -56,6 +73,16 @@ model ActivityLog {
   
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   
+  // Índices simples
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  
+  // Índices compuestos para queries frecuentes
+  @@index([userId, action])                // Actividad por usuario y acción
+  @@index([action, createdAt])             // Actividad por acción y fecha
+  @@index([userId, createdAt])             // Actividad por usuario y fecha
+  
   @@map("activity_logs")
 }
 
@@ -69,6 +96,10 @@ model SessionLog {
   
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   
+  // Índices compuestos para análisis de sesiones
+  @@index([userId, startTime])             // Sesiones por usuario y fecha
+  @@index([startTime, endTime])            // Sesiones activas por período
+  
   @@map("session_logs")
 }
 
@@ -81,10 +112,22 @@ model Category {
   order       Int       @default(0) // Para ordenar las categorías
   active      Boolean   @default(true)
   
+  // Soft delete y versioning
+  deletedAt   DateTime?
+  version     Int       @default(1)
+  
   products    Product[]
   
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+  
+  // Índices simples
+  @@index([active])
+  @@index([order])
+  @@index([deletedAt])
+  
+  // Índices compuestos
+  @@index([active, order])                 // Categorías activas ordenadas
   
   @@map("categories")
 }
@@ -133,6 +176,10 @@ model Product {
   metaDescription String?
   tags            String[]    // Tags para búsqueda
   
+  // Soft delete y versioning
+  deletedAt       DateTime?
+  version         Int         @default(1)
+  
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
   
@@ -141,6 +188,25 @@ model Product {
   
   // RELACIÓN: Items de carrito
   cartItems       CartItem[]
+  
+  // Índices simples
+  @@index([categoryId])
+  @@index([active])
+  @@index([featured])
+  @@index([stock])
+  @@index([createdAt])
+  @@index([basePrice])
+  @@index([wholesalePrice])
+  @@index([deletedAt])
+  
+  // Índices compuestos para queries frecuentes
+  @@index([categoryId, active])             // Productos activos por categoría
+  @@index([active, featured])               // Productos destacados activos
+  @@index([active, promotion])              // Productos en promoción activos
+  @@index([categoryId, stock])              // Stock por categoría
+  @@index([basePrice, active])              // Productos activos por precio
+  @@index([featured, active])               // Productos destacados activos
+  @@index([promotion, promotionStart, promotionEnd]) // Promociones activas
   
   @@map("products")
 }
@@ -155,8 +221,21 @@ model PriceRule {
   discountValue Decimal    @db.Decimal(5,2) // Porcentaje o valor fijo
   active       Boolean     @default(true)
   
+  // Soft delete y versioning
+  deletedAt    DateTime?
+  version      Int         @default(1)
+  
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
+  
+  // Índices simples
+  @@index([active])
+  @@index([userType])
+  @@index([deletedAt])
+  
+  // Índices compuestos
+  @@index([active, userType])               // Reglas activas por tipo de usuario
+  @@index([active, minQuantity])            // Reglas activas por cantidad mínima
   
   @@map("price_rules")
 }
@@ -168,8 +247,16 @@ model Cart {
   userId    String     @unique
   user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   items     CartItem[]
+  
+  // Soft delete y versioning
+  deletedAt DateTime?
+  version   Int        @default(1)
+  
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
+  
+  @@index([userId])
+  @@index([deletedAt])
   
   @@map("carts")
 }
@@ -183,12 +270,24 @@ model CartItem {
   quantity  Int
   unitPrice Decimal  @db.Decimal(10,2)
   discount  Decimal  @default(0) @db.Decimal(5,2)
+  
+  // Soft delete y versioning
+  deletedAt DateTime?
+  version   Int      @default(1)
+  
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   
   @@unique([cartId, productId]) // Un producto solo puede estar una vez por carrito
+  
+  // Índices simples
   @@index([cartId])
   @@index([productId])
+  @@index([deletedAt])
+  
+  // Índices compuestos
+  @@index([cartId, deletedAt])              // Items activos del carrito
+  
   @@map("cart_items")
 }
 
@@ -244,6 +343,10 @@ model Order {
   approvedBy      String?     // ID de quien aprobó
   approvedAt      DateTime?
   
+  // Soft delete y versioning
+  deletedAt       DateTime?
+  version         Int         @default(1)
+  
   // Timestamps
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
@@ -252,11 +355,23 @@ model Order {
   items           OrderItem[]
   statusHistory   OrderStatusHistory[]
   
-  @@map("orders")
+  // Índices simples
   @@index([userId])
   @@index([status])
   @@index([orderNumber])
   @@index([createdAt])
+  @@index([deletedAt])
+  
+  // Índices compuestos para queries frecuentes
+  @@index([userId, status])                 // Pedidos por usuario y estado
+  @@index([status, createdAt])              // Pedidos por estado y fecha
+  @@index([userId, createdAt])              // Pedidos por usuario y fecha
+  @@index([type, status])                   // Pedidos por tipo y estado
+  @@index([shippingMethod, status])         // Pedidos por método de envío y estado
+  @@index([processedBy, status])            // Pedidos procesados por admin
+  @@index([assignedTo, status])             // Pedidos asignados por vendedor
+  
+  @@map("orders")
 }
 
 model OrderItem {
@@ -283,12 +398,24 @@ model OrderItem {
   // Notas específicas del item
   notes       String?
   
+  // Soft delete y versioning
+  deletedAt   DateTime?
+  version     Int      @default(1)
+  
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   
-  @@map("order_items")
+  // Índices simples
   @@index([orderId])
   @@index([productId])
+  @@index([productSku])
+  @@index([deletedAt])
+  
+  // Índices compuestos
+  @@index([orderId, deletedAt])             // Items activos del pedido
+  @@index([productId, orderId])             // Items por producto y pedido
+  
+  @@map("order_items")
 }
 
 model OrderStatusHistory {
@@ -312,9 +439,21 @@ model OrderStatusHistory {
   location    String?     // Ubicación donde se hizo el cambio
   ipAddress   String?     // IP de quien hizo el cambio
   
-  @@map("order_status_history")
+  // Soft delete y versioning
+  deletedAt   DateTime?
+  version     Int         @default(1)
+  
+  // Índices simples
   @@index([orderId])
   @@index([changedAt])
+  @@index([deletedAt])
+  
+  // Índices compuestos
+  @@index([orderId, changedAt])             // Historial ordenado por pedido
+  @@index([toStatus, changedAt])            // Cambios por estado y fecha
+  @@index([changedBy, changedAt])           // Cambios por usuario y fecha
+  
+  @@map("order_status_history")
 }
 
 // ============ ENUMS EN ESPAÑOL ============

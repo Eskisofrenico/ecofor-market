@@ -3,7 +3,7 @@ const prisma = new PrismaClient()
 
 async function seedCategories() {
   try {
-    console.log('📁 Creando categorías oficiales de ECOFOR...')
+    console.log('Creando categorías oficiales de ECOFOR...')
 
     const categories = [
       {
@@ -40,13 +40,13 @@ async function seedCategories() {
       const category = await prisma.category.create({
         data: categoryData
       })
-      console.log(`✅ Categoría creada: ${category.name}`)
+      console.log(`Categoría creada: ${category.name}`)
     }
 
-    console.log('🎉 Categorías oficiales de ECOFOR creadas correctamente!')
+    console.log('Categorías oficiales de ECOFOR creadas correctamente!')
 
   } catch (error) {
-    console.error('❌ Error al crear categorías:', error)
+    console.error('Error al crear categorías:', error)
   } finally {
     await prisma.$disconnect()
   }

@@ -4,7 +4,7 @@ const prisma = new PrismaClient()
 
 async function seedUsers() {
   try {
-    console.log('👥 Creando usuarios de prueba para ECOFOR...')
+    console.log(' Creando usuarios de prueba para ECOFOR...')
 
     // Hash para todas las contraseñas (123456)
     const hashedPassword = await bcrypt.hash('123456', 10)
@@ -156,11 +156,11 @@ async function seedUsers() {
       const user = await prisma.user.create({
         data: userData
       })
-      console.log(`✅ Usuario creado: ${user.name} (${user.email}) - ${user.type} ${user.role}`)
+      console.log(`Usuario creado: ${user.name} (${user.email}) - ${user.type} ${user.role}`)
     }
 
-    console.log('🎉 Usuarios de prueba creados correctamente!')
-    console.log('📊 Resumen de usuarios:')
+    console.log('Usuarios de prueba creados correctamente!')
+    console.log('Resumen de usuarios:')
     
     const adminCount = users.filter(u => u.role === 'ADMIN').length
     const vendedorCount = users.filter(u => u.role === 'VENDEDOR').length
@@ -180,7 +180,7 @@ async function seedUsers() {
     console.log('')
  
   } catch (error) {
-    console.error('❌ Error al crear usuarios:', error)
+    console.error('Error al crear usuarios:', error)
   } finally {
     await prisma.$disconnect()
   }

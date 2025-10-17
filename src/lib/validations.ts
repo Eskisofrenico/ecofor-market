@@ -40,6 +40,34 @@ export const createRoleUserSchema = z.object({
   })
 })
 
+export const updateProfileSchema = z.object({
+  name: z.string().min(2, "Nombre debe tener al menos 2 caracteres").optional(),
+  phone: z.string().min(9, "Teléfono debe tener al menos 9 caracteres").optional(),
+  
+  // Campos específicos para empresas
+  company: z.string().optional(),
+  businessType: z.string().optional(),
+  billingAddress: z.string().optional(),
+  shippingAddress: z.string().optional(),
+  
+  // Cambio de contraseña (opcional)
+  currentPassword: z.string().optional(),
+  newPassword: z.string().min(6, "Nueva contraseña debe tener al menos 6 caracteres").optional(),
+  confirmPassword: z.string().optional()
+}).refine((data) => {
+  // Si se proporciona nueva contraseña, debe coincidir con confirmación
+  if (data.newPassword && data.newPassword !== data.confirmPassword) {
+    return false
+  }
+  // Si se proporciona nueva contraseña, debe haber contraseña actual
+  if (data.newPassword && !data.currentPassword) {
+    return false
+  }
+  return true
+}, {
+  message: "Las contraseñas no coinciden o falta la contraseña actual"
+})
+
 // ============ CARRITO DE COMPRAS ============
 
 export const addToCartSchema = z.object({
@@ -56,6 +84,30 @@ export const updateCartItemSchema = z.object({
     .int("La cantidad debe ser un número entero")
     .min(0, "La cantidad debe ser al menos 0")
     .max(999, "La cantidad no puede ser mayor a 999")
+})
+
+// Esquemas para servicios (sin mensajes de error personalizados para uso interno)
+export const addItemSchema = z.object({
+  productId: z.string(),
+  quantity: z.number().min(1).max(999)
+})
+
+export const updateCartSchema = z.object({
+  items: z.array(z.object({
+    productId: z.string(),
+    quantity: z.number().min(1).max(999)
+  }))
+})
+
+export const updateItemSchema = z.object({
+  quantity: z.number().min(1).max(999)
+})
+
+export const orderItemSchema = z.object({
+  productId: z.string(),
+  quantity: z.number().min(1).max(999),
+  unitPrice: z.number().min(0),
+  discount: z.number().min(0).max(100).default(0)
 })
 
 // ============ SISTEMA DE PEDIDOS ============
@@ -77,12 +129,18 @@ export const createOrderSchema = z.object({
   }),
   shippingCity: z.string().optional(),
   customerNotes: z.string().max(500, "Las notas no pueden exceder 500 caracteres").optional(),
+  estimatedDate: z.union([
+    z.date(),
+    z.string().transform((str) => new Date(str))
+  ]).optional(),
   items: z.array(z.object({
     productId: z.string().min(1, "ID del producto es requerido"),
     quantity: z.number()
       .int("La cantidad debe ser un número entero")
       .min(1, "La cantidad debe ser al menos 1")
-      .max(999, "La cantidad no puede ser mayor a 999")
+      .max(999, "La cantidad no puede ser mayor a 999"),
+    unitPrice: z.number().min(0, "El precio debe ser mayor o igual a 0"),
+    discount: z.number().min(0).max(100).default(0)
   })).min(1, "Debe agregar al menos un producto al pedido")
 })
 
@@ -190,9 +248,14 @@ export type LoginData = z.infer<typeof loginSchema>
 export type RegisterNaturalData = z.infer<typeof registerNaturalSchema>
 export type RegisterEmpresaData = z.infer<typeof registerEmpresaSchema>
 export type CreateRoleUserData = z.infer<typeof createRoleUserSchema>
+export type UpdateProfileData = z.infer<typeof updateProfileSchema>
 
 export type AddToCartData = z.infer<typeof addToCartSchema>
 export type UpdateCartItemData = z.infer<typeof updateCartItemSchema>
+export type AddItemData = z.infer<typeof addItemSchema>
+export type UpdateCartData = z.infer<typeof updateCartSchema>
+export type UpdateItemData = z.infer<typeof updateItemSchema>
+export type OrderItemData = z.infer<typeof orderItemSchema>
 export type CreateOrderData = z.infer<typeof createOrderSchema>
 export type UpdateOrderStatusData = z.infer<typeof updateOrderStatusSchema>
 export type AssignOrderData = z.infer<typeof assignOrderSchema>

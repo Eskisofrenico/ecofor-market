@@ -1,9 +1,24 @@
 // src/lib/progressStore.ts
 
+interface UploadData {
+  status: 'starting' | 'reading' | 'validating' | 'processing' | 'uploading' | 'completed' | 'error' | 'cancelled' | 'analysis_complete'
+  progress: number
+  message: string
+  currentBatch: number
+  totalBatches: number
+  processedProducts: number
+  totalProducts: number
+  errors: string[]
+  startTime: number
+  userId?: string
+  fileName?: string
+  lastActivity: number
+}
+
 export class ProgressStore {
   private static instance: ProgressStore
-  private uploads: Map<string, any> = new Map()
-  private listeners: Map<string, (data: any) => void> = new Map()
+  private uploads: Map<string, UploadData> = new Map()
+  private listeners: Map<string, (data: UploadData) => void> = new Map()
   private cancellationTokens: Map<string, boolean> = new Map()
   private readonly MAX_UPLOADS = 100
   private readonly CLEANUP_INTERVAL = 60000 // 1 minuto
@@ -49,7 +64,7 @@ export class ProgressStore {
     console.log(`[PROGRESS STORE] Upload creado: ${uploadId} (usuario: ${userId}, archivo: ${fileName})`)
   }
 
-  updateProgress(uploadId: string, update: any): boolean {
+  updateProgress(uploadId: string, update: Partial<UploadData>): boolean {
     const current = this.uploads.get(uploadId)
     if (!current) {
       console.log(`[PROGRESS STORE] Upload no encontrado: ${uploadId}`)
@@ -127,8 +142,8 @@ export class ProgressStore {
   }
 
   // Obtener uploads activos para un usuario
-  getActiveUploads(userId?: string): Array<any> {
-    const activeUploads: Array<any> = []
+  getActiveUploads(userId?: string): Array<{ uploadId: string } & UploadData> {
+    const activeUploads: Array<{ uploadId: string } & UploadData> = []
     
     for (const [uploadId, upload] of this.uploads.entries()) {
       // Solo incluir uploads del usuario si se especifica
@@ -158,7 +173,7 @@ export class ProgressStore {
     return activeUploads
   }
 
-  subscribe(uploadId: string, callback: (data: any) => void) {
+  subscribe(uploadId: string, callback: (data: UploadData) => void) {
     this.listeners.set(uploadId, callback)
     console.log(`[PROGRESS STORE] Cliente suscrito a ${uploadId}`)
     

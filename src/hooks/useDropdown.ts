@@ -1,7 +1,9 @@
+"use client"
 // ============================================
 // CUSTOM HOOK: useDropdown
 // Maneja el estado y comportamiento del dropdown de usuario
 // ============================================
+
 
 import { useState, useEffect, useCallback } from 'react'
 
@@ -35,8 +37,15 @@ export function useDropdown(dropdownId: string): UseDropdownReturn {
       }
     }
 
+    // Usar mousedown para mejor detección
     document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    // También agregar click como backup
+    document.addEventListener('click', handleClickOutside)
+    
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('click', handleClickOutside)
+    }
   }, [isOpen, dropdownId, close])
 
   // Cerrar dropdown con la tecla ESC
@@ -51,6 +60,18 @@ export function useDropdown(dropdownId: string): UseDropdownReturn {
 
     document.addEventListener('keydown', handleEscapeKey)
     return () => document.removeEventListener('keydown', handleEscapeKey)
+  }, [isOpen, close])
+
+  // Cerrar dropdown al hacer scroll
+  useEffect(() => {
+    if (!isOpen) return
+
+    const handleScroll = () => {
+      close()
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
   }, [isOpen, close])
 
   return {

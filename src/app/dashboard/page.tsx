@@ -1,25 +1,28 @@
-// ============================================
-// DASHBOARD PAGE - REFACTORIZADO
-// Página principal del dashboard usando componentes modulares
-// ============================================
-
 "use client"
-
-import { useAuth } from "@/hooks/useAuth"
-import { LoadingScreen } from "@/components/dashboard/LoadingScreen"
-import { BackgroundDecorations } from "@/components/dashboard/BackgroundDecorations"
-import { DashboardHeader } from "@/components/dashboard/DashboardHeader"
-import { WelcomeSection } from "@/components/dashboard/WelcomeSection"
-import { DashboardCardsSection } from "@/components/dashboard/DashboardCardsSection"
+import { useAuth } from "@/hooks"
+import { LoadingScreen, BackgroundDecorations, DashboardHeader, WelcomeSection, DashboardCardsSection } from "@/components/dashboard"
+import { ProtectedRoute } from "@/components/auth"
 import { Shield, Users } from "lucide-react"
+import { suppressHydrationWarnings } from "@/lib/suppress-hydration-warnings"
+import { HydrationBoundary } from "@/components/HydrationBoundary"
 import {
   NATURAL_USER_CARDS,
   EMPRESA_USER_CARDS,
   ADMIN_CARDS,
   VENDEDOR_CARDS,
 } from "@/lib/config/dashboardCards"
+// ============================================
+// DASHBOARD PAGE - REFACTORIZADO
+// Página principal del dashboard usando componentes modulares
+// ============================================
 
-export default function DashboardPage() {
+
+function DashboardContent() {
+  console.log('DashboardContent: Component started')
+  
+  // Activar supresión de warnings de hidratación
+  suppressHydrationWarnings()
+  
   const {
     session,
     isLoading,
@@ -33,13 +36,40 @@ export default function DashboardPage() {
     userType,
   } = useAuth()
 
+  console.log('Dashboard - Session status:', { 
+    hasSession: !!session, 
+    isLoading, 
+    userName,
+    userRole,
+    validated: session?.validated
+  })
+
   // Mostrar loading screen mientras carga
   if (isLoading) {
+    console.log('Dashboard: Still loading session')
     return <LoadingScreen />
   }
 
-  // Si no hay sesión, el hook useAuth ya redirige
-  if (!session) return null
+  // Si no hay sesión, mostrar mensaje de error en lugar de redirigir
+  if (!session) {
+    console.log('Dashboard: No session found')
+    return (
+      <HydrationBoundary>
+        <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 relative overflow-hidden flex items-center justify-center">
+          <div className="text-center">
+            <h1 className="text-2xl font-bold text-gray-900 mb-4">No hay sesión activa</h1>
+            <p className="text-gray-600 mb-4">Por favor, inicia sesión nuevamente</p>
+            <button 
+              onClick={() => window.location.href = '/auth/login'}
+              className="bg-emerald-600 text-white px-6 py-2 rounded-lg hover:bg-emerald-700"
+            >
+              Ir al Login
+            </button>
+          </div>
+        </div>
+      </HydrationBoundary>
+    )
+  }
 
   // Determinar qué tarjetas mostrar según el rol
   const getUserCards = () => {
@@ -52,7 +82,8 @@ export default function DashboardPage() {
   const userCards = getUserCards()
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 relative overflow-hidden">
+    <HydrationBoundary>
+      <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 relative overflow-hidden">
       <BackgroundDecorations />
 
       <div className="relative z-10">
@@ -121,5 +152,11 @@ export default function DashboardPage() {
         </div>
       </div>
     </div>
+    </HydrationBoundary>
   )
+}
+
+export default function DashboardPage() {
+  // Temporalmente sin ProtectedRoute para debuggear
+  return <DashboardContent />
 }
