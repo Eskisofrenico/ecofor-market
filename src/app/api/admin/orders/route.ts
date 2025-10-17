@@ -8,7 +8,7 @@ import { OrderWhereInput } from "@/types"
 // GET: Listar todos los pedidos
 // ============================================
 
-async function getOrdersHandler(request: NextRequest, session: AuthSession) {
+async function getOrdersHandler(request: NextRequest, _session: AuthSession) {
   try {
     // Obtener parámetros de búsqueda desde URL
     const { searchParams } = new URL(request.url)
@@ -138,7 +138,7 @@ async function getOrdersHandler(request: NextRequest, session: AuthSession) {
 }
 
 // Wrapper para mantener la firma correcta de Next.js 15
-export async function GET(request: NextRequest, context: { params: Promise<Record<string, never>> }) {
+export async function GET(request: NextRequest, _context: { params: Promise<Record<string, never>> }) {
   const withMiddleware = withStaffAuth(getOrdersHandler)
   return await withMiddleware(request)
 }

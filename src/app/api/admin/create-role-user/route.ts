@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
     })
 
     // No retornar password
-    const { password, ...userWithoutPassword } = user
+    const { password: _password, ...userWithoutPassword } = user
 
     return NextResponse.json({
       message: `${validatedData.role === "ADMIN" ? "Administrador" : "Vendedor"} creado exitosamente`,

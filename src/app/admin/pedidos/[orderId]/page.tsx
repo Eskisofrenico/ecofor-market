@@ -1,6 +1,6 @@
 'use client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Badge, Button, Input, Label } from "@/components/ui"
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 
@@ -12,7 +12,6 @@ import {
   User,
   MapPin,
   Calendar,
-  DollarSign,
   Truck,
   Clock,
   CheckCircle,
@@ -280,13 +279,7 @@ export default function AdminOrderDetailPage({ params }: RouteParams) {
     }
   }, [sessionStatus, session, router])
 
-  useEffect(() => {
-    if (orderId) {
-      loadOrderDetails()
-    }
-  }, [orderId])
-
-  const loadOrderDetails = async () => {
+  const loadOrderDetails = useCallback(async () => {
     if (!orderId) return
     
     try {
@@ -315,7 +308,13 @@ export default function AdminOrderDetailPage({ params }: RouteParams) {
     } finally {
       setLoading(false)
     }
-  }
+  }, [orderId])
+
+  useEffect(() => {
+    if (orderId) {
+      loadOrderDetails()
+    }
+  }, [orderId, loadOrderDetails])
 
   useEffect(() => {
     if (showStatusModal) {

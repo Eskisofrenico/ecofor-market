@@ -26,11 +26,13 @@ export default function LoginPage() {
           
           {/* Logo de Ecofor a la derecha */}
           <div className="flex items-center" suppressHydrationWarning>
-            <img 
+            <Image 
               src="/images/logo-ecofor.png" 
               alt="ECOFOR Market" 
+              width={120}
+              height={32}
               className="h-8 w-auto"
-              suppressHydrationWarning
+              priority
             />
           </div>
         </div>

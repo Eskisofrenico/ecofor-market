@@ -8,7 +8,7 @@ import { withStaffAuth, AuthSession } from '@/lib/middleware/auth'
 
 
 
-async function checkTrackingHandler(request: NextRequest, session: AuthSession) {
+async function checkTrackingHandler(request: NextRequest, _session: AuthSession) {
   try {
     const { trackingNumber, currentOrderId } = await request.json()
 
@@ -47,7 +47,7 @@ async function checkTrackingHandler(request: NextRequest, session: AuthSession) 
 }
 
 // Wrapper para mantener la firma correcta de Next.js 15
-export async function POST(request: NextRequest, context: { params: Promise<Record<string, never>> }) {
+export async function POST(request: NextRequest, _context: { params: Promise<Record<string, never>> }) {
   const withMiddleware = withStaffAuth(checkTrackingHandler)
   return await withMiddleware(request)
 }

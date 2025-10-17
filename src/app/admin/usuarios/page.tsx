@@ -1,10 +1,10 @@
 "use client"
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Badge } from "@/components/ui"
+import { Card, CardContent, Button, Badge } from "@/components/ui"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-import { User, Building, Check, X, Eye, Calendar, Mail, Phone, MapPin, Briefcase, Shield, Clock, Users, CheckCircle, ArrowLeft } from "lucide-react"
+import { User, Building, X, Eye, Calendar, Mail, Phone, MapPin, Briefcase, Shield, Clock, Users, CheckCircle, ArrowLeft } from "lucide-react"
 import Image from "next/image"
 
 interface PendingUser {

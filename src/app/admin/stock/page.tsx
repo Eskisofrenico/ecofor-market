@@ -5,7 +5,7 @@ import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { useCSRF } from "@/hooks"
 import { useEffect, useState, useCallback, useRef } from "react"
-import { ArrowLeft, Upload, Download, FileSpreadsheet, CheckCircle, AlertCircle, RefreshCw, Eye, X, AlertTriangle, Trash2, Plus, Edit, TrendingUp, Info } from "lucide-react"
+import { ArrowLeft, Upload, Download, FileSpreadsheet, CheckCircle, AlertCircle, RefreshCw, Eye, X, AlertTriangle, Plus, Edit, TrendingUp, Info } from "lucide-react"
 
 // ================================
 // INTERFACES MEJORADAS
@@ -143,7 +143,7 @@ type OperationMode = 'sync_all' | 'update_only' | 'add_only'
 export default function AdminStockPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
-  const { token: csrfToken, isLoading: csrfLoading, error: csrfError } = useCSRF()
+  const { token: csrfToken } = useCSRF()
 
   // Estados principales
   const [uploadStatus, setUploadStatus] = useState<'idle' | 'ready' | 'analyzing' | 'uploading' | 'success' | 'error' | 'awaiting_decision' | 'awaiting_confirmation'>('idle')
@@ -245,47 +245,6 @@ export default function AdminStockPage() {
     }
   }, [])
 
-  // NUEVA FUNCIÓN: Reconectar a un upload activo
-  const reconnectToUpload = useCallback((upload: ActiveUpload) => {
-    console.log('[FRONTEND] Reconectando a upload:', upload.uploadId)
-    setUploadId(upload.uploadId)
-    setUploadStatus('uploading')
-    setShowReconnectModal(false)
-    setActiveUploadsFound([])
-    isCompletedRef.current = false
-    connectToProgress(upload.uploadId)
-  }, [])
-
-  // Función para cancelar un upload activo
-  const cancelActiveUpload = useCallback(async (uploadId: string) => {
-    try {
-      const response = await fetch(`/api/admin/upload-stock/active?uploadId=${uploadId}`, {
-        method: 'DELETE'
-      })
-      
-      if (response.ok) {
-        console.log('[FRONTEND] Upload cancelado exitosamente')
-        setActiveUploadsFound(prev => prev.filter(upload => upload.uploadId !== uploadId))
-        
-        // Si no quedan uploads activos, cerrar modal
-        if (activeUploadsFound.length <= 1) {
-          setShowReconnectModal(false)
-          setActiveUploadsFound([])
-        }
-
-        // NUEVA LÍNEA: Verificar nuevamente después de 2 segundos
-        setTimeout(() => {
-          checkForActiveUploads()
-        }, 2000)
-        
-      } else {
-        console.error('[FRONTEND] Error cancelando upload')
-      }
-    } catch (error) {
-      console.error('[FRONTEND] Error en cancelación:', error)
-    }
-  }, [activeUploadsFound.length, checkForActiveUploads])
-
   // FUNCIÓN SSE CORREGIDA - Evita bucles de reconexión
   const connectToProgress = useCallback((uploadId: string) => {
     // Si ya está completado, no conectar
@@ -371,6 +330,47 @@ export default function AdminStockPage() {
 
     setEventSource(newEventSource)
   }, [eventSource, uploadStatus, loadStats])
+
+  // NUEVA FUNCIÓN: Reconectar a un upload activo
+  const reconnectToUpload = useCallback((upload: ActiveUpload) => {
+    console.log('[FRONTEND] Reconectando a upload:', upload.uploadId)
+    setUploadId(upload.uploadId)
+    setUploadStatus('uploading')
+    setShowReconnectModal(false)
+    setActiveUploadsFound([])
+    isCompletedRef.current = false
+    connectToProgress(upload.uploadId)
+  }, [connectToProgress])
+
+  // Función para cancelar un upload activo
+  const cancelActiveUpload = useCallback(async (uploadId: string) => {
+    try {
+      const response = await fetch(`/api/admin/upload-stock/active?uploadId=${uploadId}`, {
+        method: 'DELETE'
+      })
+      
+      if (response.ok) {
+        console.log('[FRONTEND] Upload cancelado exitosamente')
+        setActiveUploadsFound(prev => prev.filter(upload => upload.uploadId !== uploadId))
+        
+        // Si no quedan uploads activos, cerrar modal
+        if (activeUploadsFound.length <= 1) {
+          setShowReconnectModal(false)
+          setActiveUploadsFound([])
+        }
+
+        // NUEVA LÍNEA: Verificar nuevamente después de 2 segundos
+        setTimeout(() => {
+          checkForActiveUploads()
+        }, 2000)
+        
+      } else {
+        console.error('[FRONTEND] Error cancelando upload')
+      }
+    } catch (error) {
+      console.error('[FRONTEND] Error en cancelación:', error)
+    }
+  }, [activeUploadsFound.length, checkForActiveUploads])
 
 // Effect para verificar autenticación y uploads activos
 useEffect(() => {
@@ -748,7 +748,7 @@ useEffect(() => {
             </div>
             
             <div className="space-y-4">
-              {activeUploadsFound.map((upload, index) => (
+              {activeUploadsFound.map((upload) => (
                 <div key={upload.uploadId} className="border rounded-lg p-4">
                   <div className="flex items-center justify-between mb-3">
                     <div>

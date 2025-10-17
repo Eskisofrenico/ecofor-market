@@ -2,7 +2,7 @@ import { prisma } from "@/lib"
 import { NextRequest, NextResponse } from "next/server"
 import { withAdminAuth, AuthSession } from "@/lib/middleware/auth"
 
-async function getPendingUsersHandler(request: NextRequest, session: AuthSession) {
+async function getPendingUsersHandler(_request: NextRequest, _session: AuthSession) {
   try {
     const pendingUsers = await prisma.user.findMany({
       where: {
@@ -40,7 +40,7 @@ async function getPendingUsersHandler(request: NextRequest, session: AuthSession
 }
 
 // Wrapper para mantener la firma correcta de Next.js 15
-export async function GET(request: NextRequest, context: { params: Promise<{}> }) {
+export async function GET(request: NextRequest, _context: { params: Promise<{}> }) {
   const withMiddleware = withAdminAuth(getPendingUsersHandler)
   return await withMiddleware(request)
 }

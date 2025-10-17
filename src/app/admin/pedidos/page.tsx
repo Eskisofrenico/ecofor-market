@@ -25,8 +25,6 @@ import {
   Mail,
   DollarSign,
   ShoppingCart,
-  TrendingUp,
-  BarChart3
 } from 'lucide-react'
 
 

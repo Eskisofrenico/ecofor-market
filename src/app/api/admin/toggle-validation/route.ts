@@ -44,7 +44,7 @@ async function toggleValidationHandler(request: NextRequest, session: AuthSessio
 }
 
 // Wrapper para mantener la firma correcta de Next.js 15
-export async function POST(request: NextRequest, context: { params: Promise<{}> }) {
+export async function POST(request: NextRequest, _context: { params: Promise<{}> }) {
   const withAuthAndCSRF = withCSRFProtection(withAdminAuth(toggleValidationHandler), { requireAuth: true })
   return await withAuthAndCSRF(request)
 }

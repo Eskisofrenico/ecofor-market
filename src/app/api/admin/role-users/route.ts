@@ -8,7 +8,7 @@ import { withAdminAuth, AuthSession } from "@/lib/middleware/auth"
 
 
 
-async function getRoleUsersHandler(request: NextRequest, session: AuthSession) {
+async function getRoleUsersHandler(_request: NextRequest, _session: AuthSession) {
   try {
     const roleUsers = await prisma.user.findMany({
       where: {
@@ -45,7 +45,7 @@ async function getRoleUsersHandler(request: NextRequest, session: AuthSession) {
 }
 
 // Wrapper para mantener la firma correcta de Next.js 15
-export async function GET(request: NextRequest, context: { params: Promise<{}> }) {
+export async function GET(request: NextRequest, _context: { params: Promise<{}> }) {
   const withMiddleware = withAdminAuth(getRoleUsersHandler)
   return await withMiddleware(request)
 }

@@ -8,7 +8,7 @@
 
 
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Badge, Input } from "@/components/ui"
+import { Card, CardContent, Button, Badge, Input } from "@/components/ui"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
@@ -28,7 +28,6 @@ import {
   Mail, 
   Phone,
   Search,
-  Filter,
   Users,
   TrendingUp,
   MonitorSpeaker

@@ -2,11 +2,12 @@
 import { Button, Input, Label, Card, CardContent, CardDescription, CardHeader, CardTitle, Alert, AlertDescription } from "@/components/ui"
 import { registerEmpresaSchema, type RegisterEmpresaData } from "@/lib"
 import { useCSRF } from "@/hooks"
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Building2, User, Mail, Phone, MapPin, Lock, FileText, ArrowLeft } from "lucide-react"
+import Image from "next/image"
 import { useScrollOptimization, useFastScrollDetection } from "@/hooks/useScrollOptimization"
 
 
@@ -24,12 +25,12 @@ interface OptimizedEmpresaFormProps {
 }
 
 interface FormFieldProps {
-  id: string
+  id: keyof RegisterEmpresaData
   label: string
   placeholder: string
   type?: string
   icon: React.ReactNode
-  register: (name: string, options?: any) => any
+  register: ReturnType<typeof useForm<RegisterEmpresaData>>['register']
   error?: string
   isScrolling: boolean
   className?: string
@@ -37,6 +38,7 @@ interface FormFieldProps {
 
 function OptimizedFormField({ id, label, placeholder, type = "text", icon, register, error, isScrolling, className = "" }: FormFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const { ref: registerRef, ...registerProps } = register(id)
 
   // Optimizar rendering durante scroll
   useEffect(() => {
@@ -49,6 +51,18 @@ function OptimizedFormField({ id, label, placeholder, type = "text", icon, regis
     }
   }, [isScrolling])
 
+  // Combinar refs
+  const combinedRef = useCallback((node: HTMLInputElement) => {
+    inputRef.current = node
+    if (registerRef) {
+      if (typeof registerRef === 'function') {
+        registerRef(node)
+      } else if (registerRef && 'current' in registerRef) {
+        (registerRef as React.MutableRefObject<HTMLInputElement | null>).current = node
+      }
+    }
+  }, [registerRef])
+
   return (
     <div className={`space-y-3 ${className}`}>
       <Label htmlFor={id} className="text-gray-700 font-semibold text-sm block">
@@ -59,12 +73,12 @@ function OptimizedFormField({ id, label, placeholder, type = "text", icon, regis
           {icon}
         </div>
         <Input
-          ref={inputRef}
+          ref={combinedRef}
           id={id}
           type={type}
           placeholder={placeholder}
           className={`pl-12 h-14 border-gray-200 focus:border-emerald-500 focus:ring-emerald-500 bg-white/80 gpu-accelerated transition-all duration-200 rounded-xl text-base ${isScrolling ? 'shadow-sm' : 'shadow-md'} hover:shadow-lg focus:shadow-lg`}
-          {...register(id)}
+          {...registerProps}
         />
       </div>
       {error && (
@@ -85,7 +99,7 @@ export function OptimizedEmpresaForm({ onBack }: OptimizedEmpresaFormProps) {
   const [isScrolling, setIsScrolling] = useState(false)
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const router = useRouter()
-  const { token: csrfToken, isLoading: csrfLoading, error: csrfError } = useCSRF()
+  const { token: csrfToken } = useCSRF()
 
   // Aplicar optimizaciones de scroll
   useScrollOptimization()
@@ -248,10 +262,13 @@ export function OptimizedEmpresaForm({ onBack }: OptimizedEmpresaFormProps) {
           
           {/* Logo de Ecofor a la derecha */}
           <div className="flex items-center">
-            <img 
+            <Image 
               src="/images/logo-ecofor.png" 
               alt="ECOFOR Market" 
+              width={120}
+              height={32}
               className="h-8 w-auto"
+              priority
             />
           </div>
         </div>
@@ -296,7 +313,7 @@ export function OptimizedEmpresaForm({ onBack }: OptimizedEmpresaFormProps) {
                 {empresaFields.map((field) => (
                   <OptimizedFormField
                     key={field.id}
-                    id={field.id}
+                    id={field.id as keyof RegisterEmpresaData}
                     label={field.label}
                     placeholder={field.placeholder}
                     icon={field.icon}
@@ -308,7 +325,7 @@ export function OptimizedEmpresaForm({ onBack }: OptimizedEmpresaFormProps) {
               </div>
 
               <OptimizedFormField
-                id={businessTypeField.id}
+                id={businessTypeField.id as keyof RegisterEmpresaData}
                 label={businessTypeField.label}
                 placeholder={businessTypeField.placeholder}
                 icon={businessTypeField.icon}
@@ -329,7 +346,7 @@ export function OptimizedEmpresaForm({ onBack }: OptimizedEmpresaFormProps) {
                 {contactFields.map((field) => (
                   <OptimizedFormField
                     key={field.id}
-                    id={field.id}
+                    id={field.id as keyof RegisterEmpresaData}
                     label={field.label}
                     placeholder={field.placeholder}
                     type={field.type}
@@ -343,7 +360,7 @@ export function OptimizedEmpresaForm({ onBack }: OptimizedEmpresaFormProps) {
 
               <div className="mt-8">
                 <OptimizedFormField
-                  id={phoneField.id}
+                  id={phoneField.id as keyof RegisterEmpresaData}
                   label={phoneField.label}
                   placeholder={phoneField.placeholder}
                   icon={phoneField.icon}
@@ -365,7 +382,7 @@ export function OptimizedEmpresaForm({ onBack }: OptimizedEmpresaFormProps) {
                 {addressFields.map((field) => (
                   <OptimizedFormField
                     key={field.id}
-                    id={field.id}
+                    id={field.id as keyof RegisterEmpresaData}
                     label={field.label}
                     placeholder={field.placeholder}
                     icon={field.icon}
@@ -385,7 +402,7 @@ export function OptimizedEmpresaForm({ onBack }: OptimizedEmpresaFormProps) {
               </div>
               
               <OptimizedFormField
-                id={passwordField.id}
+                id={passwordField.id as keyof RegisterEmpresaData}
                 label={passwordField.label}
                 placeholder={passwordField.placeholder}
                 type={passwordField.type}

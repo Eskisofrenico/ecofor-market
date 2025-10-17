@@ -1,5 +1,6 @@
 import { prisma, executePaginatedQuery, type PaginatedResponse } from "@/lib"
 import { SoftDeleteService, OptimisticLockingService, softDeleteMiddleware } from "@/lib/soft-delete"
+import type { User, Prisma } from "@prisma/client"
 
 // Aplicar middleware de soft delete
 softDeleteMiddleware(prisma)
@@ -46,7 +47,7 @@ export class UserService {
   private static softDeleteService = new SoftDeleteService(prisma)
   private static optimisticLockingService = new OptimisticLockingService(prisma)
   // Obtener todos los usuarios con filtros opcionales
-  static async getAllUsers(filters: UserFilters = {}): Promise<PaginatedResponse<any>> {
+  static async getAllUsers(filters: UserFilters = {}): Promise<PaginatedResponse<Partial<User>>> {
     const {
       type,
       role,
@@ -80,7 +81,7 @@ export class UserService {
     // Usar la función de paginación centralizada
     return await executePaginatedQuery(
       (options) => prisma.user.findMany({
-        where: where as any, // Temporal fix para compatibilidad con Prisma
+        where: where as Prisma.UserWhereInput,
         select: {
           id: true,
           name: true,
@@ -98,7 +99,7 @@ export class UserService {
         },
         ...options
       }),
-      () => prisma.user.count({ where: where as any }), // Temporal fix para compatibilidad con Prisma
+      () => prisma.user.count({ where: where as Prisma.UserWhereInput }),
       { page, limit }
     )
   }
@@ -597,9 +598,7 @@ export class UserService {
       userId, 
       version, 
       { 
-        validated: true,
-        validatedAt: new Date(),
-        validatedBy
+        validated: true
       }
     )
 

@@ -19,7 +19,7 @@ import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { User, Shield, UserCheck, ArrowLeft, Plus, Trash2, AlertTriangle, Building, Users, UserPlus, Settings } from "lucide-react"
+import { User, Shield, UserCheck, ArrowLeft, Plus, Trash2, AlertTriangle, Users, UserPlus, Settings } from "lucide-react"
 import Image from "next/image"
 
 
